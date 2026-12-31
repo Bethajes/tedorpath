@@ -11,6 +11,9 @@ journey through the interface, from a parent's request to a tutor's application 
 uploaded document, approval, assignment, completion and a paid withdrawal. The migration
 was run on a database with old data, and a backup was made, restored and compared.
 
+**On every pull request, GitHub also** applies the migrations with `prisma migrate deploy`, builds
+the Docker image, starts it as `docs/DEPLOYMENT.md` describes, creates an administrator and signs in.
+
 ## By phase
 
 | Phase | State | Where |
@@ -35,9 +38,6 @@ profiles, requests), and renames two request statuses in place. No data is delet
 
 ## Not tested
 
-- **`prisma migrate deploy` and the Docker image.** Prisma's migration program could not be
-  downloaded where this was built, so the same SQL files were applied with `psql`. The first
-  CI run and the first deployment will be the first real use of both.
 - **Chapa with real money or a test account.** It was tested against a stand-in written from
   Chapa's documentation.
 - **Real email, Telegram and Google sign-in.** All need your credentials.
