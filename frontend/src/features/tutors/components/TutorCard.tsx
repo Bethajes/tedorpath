@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { cn } from '@/lib/cn'
+import { formatMoney } from '@/lib/format'
+
+import { VerifiedBadge } from './VerifiedBadge'
 import { resolveImageUrl } from '@/lib/api'
 
 import { TEACHING_MODE_LABELS } from '../tutors.types'
@@ -209,6 +212,7 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
       )}
     >
       {tutor.displayName}
+      {tutor.verified ? <VerifiedBadge className="ml-2 align-middle" /> : null}
     </h3>
   )
 
@@ -270,12 +274,13 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
     </div>
   )
 
-  const locationRow = tutor.location && (
+  const place = [tutor.city, tutor.country].filter(Boolean).join(', ') || tutor.location
+  const locationRow = place && (
     <div className="flex items-center gap-1.5">
       <dt className="sr-only">Location</dt>
       <dd className="flex items-center gap-1.5">
         <PinIcon className="h-4 w-4 text-ink-400" />
-        {tutor.location}
+        {place}
       </dd>
     </div>
   )
@@ -290,11 +295,7 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
     <div className="flex items-baseline">
       <dt className="sr-only">Hourly rate</dt>
       <dd className="text-xl font-bold tracking-[-0.01em] text-ink-900">
-        {/*
-          No currency symbol: the API sends a bare number and no currency
-          field, so printing "$" or "ETB" here would be inventing data.
-        */}
-        <span>{tutor.hourlyRate}</span>{' '}
+        <span>{formatMoney(tutor.hourlyRate, tutor.currency)}</span>{' '}
         <span className="text-sm font-normal text-ink-500">per hour</span>
       </dd>
     </div>
@@ -302,12 +303,12 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
 
   const cta = (
     <Link
-      to={`/tutors/${encodeURIComponent(tutor.id)}`}
+      to={`/tutors/${encodeURIComponent(tutor.slug ?? tutor.id)}`}
       className={cn(
         'inline-flex w-full items-center justify-center gap-2 rounded-lg font-medium text-white shadow-sm transition-colors',
         isRow ? 'px-4 py-3 text-[0.95rem]' : 'px-4 py-2.5 text-[0.95rem]',
         tutor.hourlyRate !== null
-          ? 'bg-accent-500 hover:bg-accent-600'
+          ? 'bg-accent-500 hover:bg-accent-400'
           : 'bg-brand-600 hover:bg-brand-700',
       )}
     >

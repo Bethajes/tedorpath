@@ -12,6 +12,7 @@
  */
 
 import { toSlug } from '../src/lib/slug.js';
+import { SUBJECT_SEEDS } from './subjects.js';
 
 // Checked before the client is even constructed: a production run must not
 // reach the database, not merely decide not to write to it.
@@ -32,23 +33,6 @@ if (NODE_ENV === 'production') {
 const { prisma, closePrisma } = await import('../src/lib/prisma.js');
 
 /**
- * Subject seed data derived from the backend SUBJECTS constant.
- * Categories match the design document.
- */
-const SUBJECT_SEEDS = [
-  { name: 'Mathematics',        category: 'School Subjects',       description: 'Arithmetic, algebra, calculus, statistics and more.' },
-  { name: 'Physics',            category: 'School Subjects',       description: 'Mechanics, electromagnetism, thermodynamics and beyond.' },
-  { name: 'Chemistry',          category: 'School Subjects',       description: 'Organic, inorganic, and physical chemistry.' },
-  { name: 'Biology',            category: 'School Subjects',       description: 'Cell biology, genetics, ecology and human physiology.' },
-  { name: 'English',            category: 'School Subjects',       description: 'Reading, writing, grammar and literature.' },
-  { name: 'Programming',        category: 'Technology',            description: 'Software development, algorithms and data structures.' },
-  { name: 'AI & Technology',    category: 'Technology',            description: 'Machine learning, AI tools and emerging technology.' },
-  { name: 'University Course',  category: 'University & Exams',    description: 'Undergraduate and postgraduate coursework support.' },
-  { name: 'Exam Preparation',   category: 'University & Exams',    description: 'IELTS, SAT, HSC, A-Levels and other high-stakes exams.' },
-  { name: 'Other',              category: 'Other',                 description: 'Any subject not listed above.' },
-];
-
-/**
  * Demo tutors (Requirements 13.1–13.3).
  *
  * Every displayName starts with "Demo" so a seeded row is impossible to mistake
@@ -64,6 +48,12 @@ const SUBJECT_SEEDS = [
 const DEMO_TUTORS = [
   {
     email: 'demo1@dev.local',
+    slug: 'demo-tutor-1',
+    countryCode: 'ET',
+    city: 'Addis Ababa',
+    citySlug: 'addis-ababa',
+    currency: 'ETB',
+    experienceYears: 8,
     name: 'Demo Tutor 1',
     displayName: 'Demo Tutor 1',
     headline: 'Mathematics and physics, from high school to university entrance',
@@ -72,7 +62,7 @@ const DEMO_TUTORS = [
     teachingMode: 'ONLINE',
     studentLevels: ['High School', 'University'],
     languages: ['English', 'Amharic'],
-    hourlyRate: 25,
+    hourlyRate: 400,
     availability: 'Weekday evenings and Saturday mornings.',
     experience: 'Demo data: 8 years of classroom teaching.',
     education: 'Demo data: BSc in Mathematics.',
@@ -81,6 +71,12 @@ const DEMO_TUTORS = [
   },
   {
     email: 'demo2@dev.local',
+    slug: 'demo-tutor-2',
+    countryCode: 'ET',
+    city: 'Addis Ababa',
+    citySlug: 'addis-ababa',
+    currency: 'ETB',
+    experienceYears: 4,
     name: 'Demo Tutor 2',
     displayName: 'Demo Tutor 2',
     headline: 'Programming, algorithms and introductory AI',
@@ -89,7 +85,7 @@ const DEMO_TUTORS = [
     teachingMode: 'BOTH',
     studentLevels: ['University', 'Adult Learning'],
     languages: ['English'],
-    hourlyRate: 40,
+    hourlyRate: 650,
     availability: 'Flexible; weekends preferred.',
     experience: 'Demo data: software engineer with a side tutoring practice.',
     education: 'Demo data: MSc in Computer Science.',
@@ -98,15 +94,21 @@ const DEMO_TUTORS = [
   },
   {
     email: 'demo3@dev.local',
+    slug: 'demo-tutor-3',
+    countryCode: 'ET',
+    city: 'Adama',
+    citySlug: 'adama',
+    currency: 'ETB',
+    experienceYears: 5,
     name: 'Demo Tutor 3',
     displayName: 'Demo Tutor 3',
     headline: 'English language and university exam preparation',
     bio: 'A demo profile used to exercise the tutor directory in development. Focuses on reading, writing and the exams Ethiopian students sit.',
-    location: 'Remote',
+    location: 'Adama',
     teachingMode: 'IN_PERSON',
     studentLevels: ['Primary School', 'High School'],
     languages: ['English', 'Amharic', 'Afaan Oromo'],
-    hourlyRate: 15,
+    hourlyRate: 300,
     availability: 'Monday to Thursday, afternoons.',
     experience: 'Demo data: 5 years teaching ESL and exam prep.',
     education: 'Demo data: BA in English Literature.',
@@ -142,7 +144,7 @@ async function seedDemoTutors(subjectsByName) {
     const user = await prisma.user.upsert({
       where: { email: demo.email },
       update: { name: demo.name },
-      create: { email: demo.email, name: demo.name },
+      create: { email: demo.email, name: demo.name, accountType: 'TUTOR', role: 'TUTOR' },
     });
 
     const subjectIds = demo.subjects.map((name) => {

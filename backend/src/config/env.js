@@ -42,20 +42,6 @@ export const env = {
       .filter(Boolean)
   },
   /**
-   * Shared secret for the admin API.
-   *
-   * This is a development stand-in for real authentication, NOT a login
-   * system: it is a single static token with no users, roles, sessions or
-   * expiry. It exists so the admin endpoints are not publicly readable while
-   * proper authentication is still to be built.
-   *
-   * It must only ever live in the backend environment. Anything prefixed
-   * `VITE_` is inlined into the browser bundle and is therefore public.
-   */
-  get adminApiToken() {
-    return process.env.ADMIN_API_TOKEN ?? ''
-  },
-  /**
    * How long a newly issued sign-in session stays valid.
    *
    * Sessions are opaque random tokens stored hashed, so there is no signing
@@ -139,16 +125,54 @@ export const env = {
   get uploadDir() {
     return process.env.UPLOAD_DIR?.trim() || 'uploads'
   },
-  /**
-   * Refuses to serve admin routes unless a token is configured when running in
-   * production, so a misconfigured deploy fails loudly instead of exposing
-   * client personal data.
-   */
-  assertAdminConfigured() {
-    if (this.isProduction && !this.adminApiToken) {
-      throw new Error(
-        'ADMIN_API_TOKEN must be set to run in production. The admin API is disabled without it.',
-      )
+  /** Private tutor documents. Must never be inside a served directory. */
+  get privateUploadDir() {
+    return process.env.PRIVATE_UPLOAD_DIR?.trim() || 'private-uploads'
+  },
+  /** Built frontend to serve. Unset means the API runs on its own. */
+  get frontendDist() {
+    return process.env.FRONTEND_DIST?.trim() ?? ''
+  },
+  /** Canonical public origin: canonical links, sitemap, emails, callbacks. */
+  get siteUrl() {
+    return this.frontendUrl || this.corsOrigins[0]?.replace(/\/+$/, '') || `http://localhost:${this.port}`
+  },
+  /** Reverse proxies in front of this process, for the real client address. */
+  get trustProxy() {
+    const hops = Number.parseInt(process.env.TRUST_PROXY ?? '0', 10)
+    return Number.isInteger(hops) && hops > 0 ? hops : false
+  },
+  get smtpUrl() {
+    return process.env.SMTP_URL?.trim() ?? ''
+  },
+  get mailFrom() {
+    return process.env.MAIL_FROM?.trim() ?? ''
+  },
+  get telegramBotToken() {
+    return process.env.TELEGRAM_BOT_TOKEN?.trim() ?? ''
+  },
+  get telegramAdminChatId() {
+    return process.env.TELEGRAM_ADMIN_CHAT_ID?.trim() ?? ''
+  },
+  get chapaSecretKey() {
+    return process.env.CHAPA_SECRET_KEY?.trim() ?? ''
+  },
+  /** Separate secret set in the Chapa dashboard; falls back to the API key. */
+  get chapaWebhookSecret() {
+    return process.env.CHAPA_WEBHOOK_SECRET?.trim() || this.chapaSecretKey
+  },
+  /** Search engine ownership tokens. */
+  get googleSiteVerification() {
+    return process.env.GOOGLE_SITE_VERIFICATION?.trim() ?? ''
+  },
+  get bingSiteVerification() {
+    return process.env.BING_SITE_VERIFICATION?.trim() ?? ''
+  },
+  /** Fails a misconfigured production start loudly instead of limping on. */
+  assertProductionReady() {
+    if (!this.isProduction) return
+    if (!this.frontendUrl.startsWith('https://')) {
+      throw new Error('FRONTEND_URL must be set to the public https:// address in production.')
     }
   },
 }

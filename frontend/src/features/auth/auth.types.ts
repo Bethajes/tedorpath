@@ -18,7 +18,16 @@ export interface AuthUser {
   role: UserRole
   image: string | null
   createdAt: string
+  /** Who the person says they are. Shapes the dashboard; grants nothing. */
+  accountType?: AccountType
+  emailVerified?: boolean
+  countryCode?: string | null
+  city?: string | null
+  timezone?: string | null
+  emailNotifications?: boolean
 }
+
+export type AccountType = 'STUDENT' | 'PARENT' | 'TUTOR'
 
 export interface RegisterInput {
   name: string
@@ -26,6 +35,7 @@ export interface RegisterInput {
   /** Never persisted in the browser; sent once and forgotten. */
   password: string
   confirmPassword: string
+  accountType: AccountType
 }
 
 export interface LoginInput {

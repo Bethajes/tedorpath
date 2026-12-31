@@ -15,6 +15,7 @@ import type {
 } from '../tutorOnboarding.types'
 import { ONBOARDING_STEPS } from '../tutorOnboarding.types'
 import { resolveImageUrl } from '@/lib/api'
+import { DAYS, QUALIFICATIONS, countryName, formatMoney, labelOf } from '@/lib/format'
 
 interface ProfilePreviewStepProps {
   form: UseFormReturn<OnboardingFormData>
@@ -89,7 +90,11 @@ export function ProfilePreviewStep({
           )}
           <PreviewRow label="Display Name" value={data.displayName || '—'} />
           <PreviewRow label="Headline" value={data.headline || '—'} />
-          <PreviewRow label="Location" value={data.location || '—'} />
+          <PreviewRow label="Location" value={[data.city, countryName(data.countryCode)].filter(Boolean).join(', ') || '—'} />
+          <PreviewRow label="Teaching area" value={data.location || '—'} />
+          <PreviewRow label="Phone (private)" value={data.contactPhone || '—'} />
+          <PreviewRow label="Qualification" value={[labelOf(QUALIFICATIONS, data.qualificationLevel), data.fieldOfStudy, data.institution].filter(Boolean).join(', ') || '—'} />
+          <PreviewRow label="Days" value={data.availableDays.map((day) => labelOf(DAYS, day)).join(', ') || '—'} />
           <PreviewRow label="Bio" value={data.bio || '—'} />
           <PreviewRow label="Subjects" value={subjectNames || '—'} />
           <PreviewRow label="Student Levels" value={levelsList} />
@@ -98,7 +103,7 @@ export function ProfilePreviewStep({
           <PreviewRow label="Education" value={data.education || '—'} />
           <PreviewRow
             label="Hourly Rate"
-            value={data.hourlyRate ? `£${data.hourlyRate}/hr` : '—'}
+            value={data.hourlyRate ? `${formatMoney(data.hourlyRate, data.currency || null)} per hour` : '—'}
           />
           <PreviewRow label="Languages" value={langsList} />
           <PreviewRow label="Availability" value={data.availability || '—'} />

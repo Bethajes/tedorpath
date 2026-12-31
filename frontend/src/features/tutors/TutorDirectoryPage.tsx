@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { Container, PageShell } from '@/components/layout/PageShell'
@@ -36,6 +36,13 @@ function filtersFromParams(params: URLSearchParams): TutorFilters {
     const n = Number(maxRate)
     if (Number.isFinite(n)) filters.maxRate = n
   }
+  for (const key of ['currency', 'country', 'city', 'qualification', 'gender', 'day', 'time'] as const) {
+    const value = params.get(key)
+    if (value) filters[key] = value
+  }
+  const minExperience = Number(params.get('minExperience'))
+  if (Number.isInteger(minExperience) && minExperience > 0) filters.minExperience = minExperience
+  if (params.get('verified') === 'true') filters.verified = true
   const sort = params.get('sort') as TutorSortOption | null
   if (sort && (TUTOR_SORT_OPTIONS as readonly string[]).includes(sort)) {
     filters.sort = sort
@@ -123,15 +130,35 @@ function Pagination({ pagination, onPageChange }: PaginationProps) {
   )
 }
 
+export interface TutorDirectoryProps {
+  /** Filters this page is about, e.g. a country. They stay out of the URL. */
+  fixed?: TutorFilters
+  heading?: string
+  intro?: ReactNode
+  /** Shown above the heading, e.g. breadcrumbs. */
+  before?: ReactNode
+  /** Shown under the results, e.g. links to nearby cities. */
+  after?: ReactNode
+}
+
+const NOTHING_FIXED: TutorFilters = {}
+
 /**
- * Public tutor directory at `/tutors`.
+ * Public tutor directory at `/tutors`, and the body of every place and subject
+ * page.
  *
  * URL search params are the source of truth for filter / sort / page state.
  * Deep-links like `/tutors?subject=mathematics` work out of the box.
  *
  * Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
  */
-export function TutorDirectoryPage() {
+export function TutorDirectoryPage({
+  fixed = NOTHING_FIXED,
+  heading = 'Find a Tutor',
+  intro = 'Browse approved tutors and find the right match for you.',
+  before,
+  after,
+}: TutorDirectoryProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const filters = filtersFromParams(searchParams)
@@ -141,14 +168,14 @@ export function TutorDirectoryPage() {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const fetchTutors = useCallback(
-    () => listTutors({ ...filters, sort }, page, DEFAULT_TUTOR_PAGE_SIZE),
+    () => listTutors({ ...filters, ...fixed, sort }, page, DEFAULT_TUTOR_PAGE_SIZE),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchParams.toString()],
+    [searchParams.toString(), fixed],
   )
 
   const { data, loading, error } = useAsyncData(
     fetchTutors,
-    [searchParams.toString()],
+    [searchParams.toString(), fixed],
     (err) => (err instanceof Error ? err.message : 'Could not load tutors. Please try again.'),
   )
 
@@ -167,22 +194,24 @@ export function TutorDirectoryPage() {
     setSearchParams(base, { replace: true })
   }
 
+  // Searches while typing, once the visitor pauses, so a slow connection gets
+  // one request per idea rather than one per letter.
+  const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(typing.current), [])
+  function handleSearchTyping(value: string) {
+    clearTimeout(typing.current)
+    typing.current = setTimeout(() => applyFilters({ ...filters, q: value.trim() || undefined, sort }), 500)
+  }
+
   function handleSearchSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    clearTimeout(typing.current)
     const fd = new FormData(e.currentTarget)
     const q = (fd.get('q') as string | null) ?? ''
     applyFilters({ ...filters, q: q || undefined, sort })
   }
 
-  const hasActiveFilters =
-    Boolean(filters.subject) ||
-    Boolean(filters.studentLevel) ||
-    Boolean(filters.mode) ||
-    Boolean(filters.location) ||
-    Boolean(filters.language) ||
-    filters.minRate !== undefined ||
-    filters.maxRate !== undefined ||
-    Boolean(filters.q)
+  const hasActiveFilters = Object.entries(filters).some(([key, value]) => key !== 'sort' && value !== undefined)
 
   const items: TutorCardDTO[] = data?.items ?? []
   const pagination = data?.pagination
@@ -190,13 +219,12 @@ export function TutorDirectoryPage() {
   return (
     <PageShell>
       <Container>
+        {before}
         <header className="mb-8">
           <h1 className="text-3xl font-bold tracking-[-0.02em] text-ink-900 sm:text-4xl">
-            Find a Tutor
+            {heading}
           </h1>
-          <p className="mt-2 text-lg text-ink-600">
-            Browse approved tutors and find the right match for you.
-          </p>
+          <div className="mt-2 max-w-3xl text-lg text-ink-600">{intro}</div>
         </header>
 
         <form onSubmit={handleSearchSubmit} role="search" className="mb-6 flex gap-2">
@@ -208,7 +236,7 @@ export function TutorDirectoryPage() {
             name="q"
             type="search"
             defaultValue={filters.q ?? ''}
-            key={filters.q ?? ''}
+            onChange={(e) => handleSearchTyping(e.target.value)}
             placeholder="Search by name, subject or keyword"
             aria-label="Search tutors"
             className="flex-1 rounded-lg border border-ink-200 bg-white px-4 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
@@ -217,6 +245,14 @@ export function TutorDirectoryPage() {
             Search
           </Button>
         </form>
+
+        <p className="mb-3 font-semibold text-ink-900 md:hidden" aria-live="polite">
+          {pagination && !loading
+            ? pagination.total === 0
+              ? 'No tutors found'
+              : `${pagination.total} tutor${pagination.total === 1 ? '' : 's'} found`
+            : null}
+        </p>
 
         <div className="mb-4 flex items-center justify-between md:hidden">
           <Button
@@ -257,6 +293,7 @@ export function TutorDirectoryPage() {
         <div className="flex gap-8">
           <FilterPanel
             filters={filters}
+            fixed={fixed}
             onChange={applyFilters}
             isOpen={drawerOpen}
             onClose={() => setDrawerOpen(false)}
@@ -334,6 +371,7 @@ export function TutorDirectoryPage() {
             )}
           </div>
         </div>
+        {after}
       </Container>
     </PageShell>
   )

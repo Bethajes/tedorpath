@@ -16,6 +16,7 @@ import { after, before, describe, it } from 'node:test'
 import fc from 'fast-check'
 
 import { createApp } from '../src/app.js'
+import { signedInAdmin } from './helpers/session.mjs'
 import { closePrisma, prisma } from '../src/lib/prisma.js'
 import {
   REJECTION_REASONS,
@@ -26,8 +27,8 @@ import {
 let server
 let baseUrl
 
-const TOKEN = process.env.ADMIN_API_TOKEN ?? ''
-const auth = { Authorization: `Bearer ${TOKEN}` }
+/** Filled in `before` with an administrator's session cookie. */
+const auth = {}
 
 /** Rows created during these tests — cleaned up in after(). */
 const createdUserIds = []
@@ -35,9 +36,7 @@ const createdProfileIds = []
 const createdSubjectIds = []
 
 before(async () => {
-  if (!TOKEN) {
-    throw new Error('ADMIN_API_TOKEN must be set to run the admin tutor property tests')
-  }
+  auth.cookie = (await signedInAdmin()).cookie
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}`

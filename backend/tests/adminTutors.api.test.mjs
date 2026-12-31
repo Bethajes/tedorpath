@@ -14,6 +14,7 @@ import { after, before, describe, it } from 'node:test'
 import express from 'express'
 
 import { createApp } from '../src/app.js'
+import { signedInAdmin } from './helpers/session.mjs'
 import { adminTutorsRouter } from '../src/modules/adminTutors/index.js'
 import { closePrisma, prisma } from '../src/lib/prisma.js'
 
@@ -21,8 +22,8 @@ import { closePrisma, prisma } from '../src/lib/prisma.js'
  * Requirements covered: 7.1, 7.2, 7.3, 7.4, 7.5
  */
 
-const TOKEN = process.env.ADMIN_API_TOKEN ?? ''
-const auth = { Authorization: `Bearer ${TOKEN}` }
+/** Filled in `before` with an administrator's session cookie. */
+const auth = {}
 
 let server
 let baseUrl
@@ -33,9 +34,7 @@ const createdProfileIds = []
 const createdSubjectIds = []
 
 before(async () => {
-  if (!TOKEN) {
-    throw new Error('ADMIN_API_TOKEN must be set to run the admin tutor tests')
-  }
+  auth.cookie = (await signedInAdmin()).cookie
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}`
@@ -272,13 +271,13 @@ describe('security boundary', () => {
     assert.equal(stored.profileStatus, 'PENDING_REVIEW', 'the profile must not have been approved')
   })
 
-  it('accepts the token via X-Admin-Token as well as Authorization', async () => {
+  it('no longer accepts a shared token', async () => {
     const { status } = await api('/api/admin/tutors', {
       noAuth: true,
-      headers: { 'X-Admin-Token': TOKEN },
+      headers: { 'X-Admin-Token': 'dev-token-for-tests' },
     })
 
-    assert.equal(status, 200)
+    assert.equal(status, 401)
   })
 })
 

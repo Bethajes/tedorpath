@@ -5,6 +5,7 @@ import { Container, PageShell } from '@/components/layout/PageShell'
 import { TutorRequestForm } from '@/features/tutorRequest/TutorRequestForm'
 import { getTutor } from '@/features/tutors/tutors.api'
 import type { TutorDetailDTO } from '@/features/tutors/tutors.types'
+import { formatMoney } from '@/lib/format'
 import { parseTutorRequestPrefill } from '@/lib/tutorRequestQuery'
 
 /**
@@ -106,7 +107,7 @@ export function RequestTutorPage() {
               <p className="mt-1 text-sm text-ink-600">
                 {tutorState.tutor.headline}
                 {tutorState.tutor.hourlyRate !== null
-                  ? ` · ${tutorState.tutor.hourlyRate} per hour`
+                  ? ` · ${formatMoney(tutorState.tutor.hourlyRate, tutorState.tutor.currency)} per hour`
                   : ''}
               </p>
               <Link

@@ -54,8 +54,13 @@ export const registerSchema = z
         PASSWORD_MAX_LENGTH,
         `Your password cannot be longer than ${PASSWORD_MAX_LENGTH} characters.`,
       ),
+    // Describes the person; grants nothing. `role` is still refused outright.
+    accountType: z.enum(['STUDENT', 'PARENT', 'TUTOR']).default('STUDENT'),
   })
   .strict()
+
+export const newPasswordField = registerSchema.shape.password
+export const emailField = email
 
 /**
  * Sign-in input.

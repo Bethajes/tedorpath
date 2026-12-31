@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { ADMIN_SETTABLE, REQUEST_STATUSES } from '../requests/workflow.js'
+
 /**
  * Validation for the admin API.
  *
@@ -7,13 +9,7 @@ import { z } from 'zod'
  * and internal notes, never the details the client submitted.
  */
 
-export const TUTOR_REQUEST_STATUSES = [
-  'NEW',
-  'CONTACTED',
-  'IN_PROGRESS',
-  'COMPLETED',
-  'CANCELLED',
-]
+export const TUTOR_REQUEST_STATUSES = REQUEST_STATUSES
 
 export const STATUS_FILTER_VALUES = ['all', ...TUTOR_REQUEST_STATUSES]
 
@@ -62,7 +58,10 @@ export const listQuerySchema = z
 /** Only status and adminNotes are writable — client fields are immutable. */
 export const updateRequestSchema = z
   .object({
-    status: z.enum(TUTOR_REQUEST_STATUSES).optional(),
+    // TUTOR_ASSIGNED and ACCEPTED are absent: only an assignment sets them.
+    status: z.enum(ADMIN_SETTABLE).optional(),
+    // Shown to the client in their timeline, unlike adminNotes.
+    note: z.string().trim().max(500).optional(),
     adminNotes: z
       .string()
       .trim()

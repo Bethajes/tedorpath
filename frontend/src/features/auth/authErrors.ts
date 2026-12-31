@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   GOOGLE_EMAIL_UNVERIFIED:
     'Google has not verified an email address for that account. Sign in with your password instead, or use a Google account with a verified address.',
   GOOGLE_PROFILE_FAILED: 'Google did not share your account details. Please try again.',
+  account_suspended: 'This account is suspended. Please contact Tedor Tutors.',
   GOOGLE_NOT_CONFIGURED: 'Google sign-in is not set up on this server yet.',
 }
 

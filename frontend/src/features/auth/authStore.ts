@@ -21,9 +21,13 @@ export interface AuthState {
   user: AuthUser | null
   /** Sign-in methods the server offers, e.g. `['GOOGLE']`. Empty until loaded. */
   providers: string[]
+  /** Whether the server can send email, and so reset a password. */
+  emailEnabled: boolean
 }
 
-let state: AuthState = { status: 'unknown', user: null, providers: [] }
+const INITIAL: AuthState = { status: 'unknown', user: null, providers: [], emailEnabled: false }
+
+let state: AuthState = INITIAL
 
 const listeners = new Set<() => void>()
 
@@ -83,6 +87,11 @@ export async function signOut(): Promise<void> {
   }
 }
 
+/** Applies a change the user made to their own account. */
+export function setCurrentUser(user: AuthUser): void {
+  setState({ ...state, status: 'authenticated', user })
+}
+
 let pending: Promise<void> | null = null
 let pendingProviders: Promise<void> | null = null
 
@@ -127,10 +136,9 @@ export function ensureSessionLoaded(): Promise<void> {
 function loadProviders(): Promise<void> {
   pendingProviders ??= authApi
     .fetchAuthProviders()
-    .then((providers) => {
+    .then(({ providers, emailEnabled }) => {
       if (!Array.isArray(providers)) return
-      state = { ...state, providers }
-      for (const listener of listeners) listener()
+      setState({ ...state, providers, emailEnabled: emailEnabled === true })
     })
     .catch(() => {})
     .finally(() => {
@@ -144,5 +152,5 @@ function loadProviders(): Promise<void> {
 export function resetAuthState(): void {
   pending = null
   pendingProviders = null
-  setState({ status: 'unknown', user: null, providers: [] })
+  setState(INITIAL)
 }

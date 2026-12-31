@@ -24,8 +24,9 @@ export function LoginPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
-  /** Where to go after signing in: back where they were headed, or home. */
-  const destination = (location.state as { from?: string } | null)?.from ?? '/'
+  /** Where to go after signing in: back where they were headed, or their own area. */
+  const from = (location.state as { from?: string } | null)?.from
+  const homeFor = (person: AuthUser) => from ?? (person.role === 'ADMIN' ? '/admin' : '/dashboard')
 
   const googleEnabled = providers.includes('GOOGLE')
 
@@ -33,15 +34,15 @@ export function LoginPage() {
   const providerError = authErrorMessage(searchParams.get('authError'))
 
   const onSuccess = useCallback(
-    (_user: AuthUser) => {
-      navigate(destination, { replace: true })
+    (person: AuthUser) => {
+      navigate(from ?? (person.role === 'ADMIN' ? '/admin' : '/dashboard'), { replace: true })
     },
-    [navigate, destination],
+    [navigate, from],
   )
 
   // Someone already signed in has no business on this page.
   if (status === 'authenticated' && user) {
-    return <Navigate to={destination} replace />
+    return <Navigate to={homeFor(user)} replace />
   }
 
   return (
@@ -67,7 +68,7 @@ export function LoginPage() {
 
         <p className="mt-6 text-center text-[0.95rem] text-ink-600">
           Don&apos;t have an account?{' '}
-          <Link to="/register" className="font-medium text-brand-700 hover:underline">
+          <Link to="/register" state={{ from }} className="font-medium text-brand-700 hover:underline">
             Create an account
           </Link>
         </p>

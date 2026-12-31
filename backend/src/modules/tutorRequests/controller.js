@@ -1,4 +1,4 @@
-import { TUTOR_PROFILE_NOT_FOUND, createTutorRequest } from './service.js'
+import { FieldError, TUTOR_PROFILE_NOT_FOUND, createTutorRequest } from './service.js'
 import { validateTutorRequest } from './validation.js'
 
 /**
@@ -44,6 +44,18 @@ export async function createTutorRequestHandler(req, res) {
           fields: [
             { field: 'tutorProfileId', message: 'The selected tutor profile does not exist.' },
           ],
+        },
+      })
+      return
+    }
+
+    if (error instanceof FieldError) {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid tutor request.',
+          fields: [{ field: error.field, message: error.message }],
         },
       })
       return

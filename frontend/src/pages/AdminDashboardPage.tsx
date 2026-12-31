@@ -6,7 +6,7 @@ import { Alert, Button } from '@/components/ui'
 import { fetchAdminRequests, fetchAdminStats } from '@/features/adminRequests/adminRequests.api'
 import { StatsCards } from '@/features/adminRequests/components/StatsCards'
 import { StatusBadge } from '@/features/adminRequests/components/StatusBadge'
-import { ApiError } from '@/lib/api'
+import { ApiError, getJson } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { formatWhen } from '@/lib/formatDate'
 import { useAsyncData } from '@/lib/useAsyncData'
@@ -73,6 +73,8 @@ export function AdminDashboardPage() {
 
       {data && !loading ? <StatsCards stats={data.stats} /> : null}
 
+      <OverviewFigures />
+
       {data && !loading ? <NeedsAttention stats={data.stats} /> : null}
 
       <section className="mt-8" aria-labelledby="recent-requests">
@@ -117,7 +119,7 @@ export function AdminDashboardPage() {
 function NeedsAttention({ stats }: { stats: AdminStats }) {
   const applications = stats.tutorApplications
   const pendingApplications = applications?.PENDING_REVIEW ?? 0
-  const newRequests = stats.NEW
+  const newRequests = stats.PENDING
   const nothingWaiting = pendingApplications === 0 && newRequests === 0
 
   return (
@@ -130,7 +132,7 @@ function NeedsAttention({ stats }: { stats: AdminStats }) {
           count={newRequests}
           countLabel="waiting for a first reply"
           clearLabel="All learner requests have had a reply"
-          to="/admin/requests?status=NEW"
+          to="/admin/requests?status=PENDING"
           cta="See all new requests"
           tone="blue"
         />
@@ -160,6 +162,36 @@ function NeedsAttention({ stats }: { stats: AdminStats }) {
           Nothing is waiting for you right now.
         </p>
       ) : null}
+    </section>
+  )
+}
+
+/** The rest of the platform at a glance. Loads on its own so it never holds up the queues. */
+function OverviewFigures() {
+  const { data } = useAsyncData(() => getJson<Record<string, number>>('/api/admin/overview'), [], describeError)
+  if (!data) return null
+  const figures: [string, string, string][] = [
+    ['students', 'Students', '/admin/users?type=STUDENT'],
+    ['parents', 'Parents', '/admin/users?type=PARENT'],
+    ['approvedTutors', 'Approved tutors', '/admin/tutors?status=APPROVED'],
+    ['awaitingTutor', 'Waiting for a tutor to answer', '/admin/requests?status=TUTOR_ASSIGNED'],
+    ['activeAssignments', 'Active assignments', '/admin/requests?status=IN_PROGRESS'],
+    ['completedAssignments', 'Completed assignments', '/admin/requests?status=COMPLETED'],
+    ['pendingPayouts', 'Withdrawals to pay', '/admin/finance?tab=payouts'],
+    ['unreadMessages', 'Unanswered messages', '/admin/messages'],
+  ]
+  return (
+    <section className="mt-6" aria-label="Platform figures">
+      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
+        {figures.map(([key, label, to]) => (
+          <li key={key} className="bg-white">
+            <Link to={to} className="flex h-full items-baseline justify-between gap-3 px-4 py-3 hover:bg-slate-50">
+              <span className="text-sm text-slate-600">{label}</span>
+              <span className="text-lg font-bold text-slate-900 tabular-nums">{data[key] ?? 0}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -230,7 +262,7 @@ function WaitingCard({
 }
 
 function RequestRow({ item }: { item: AdminRequestListItem }) {
-  const isNew = item.status === 'NEW'
+  const isNew = item.status === 'PENDING'
 
   return (
     <li className={cn('px-4 py-3', isNew && 'bg-blue-50/40')}>

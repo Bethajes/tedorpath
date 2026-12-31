@@ -95,6 +95,20 @@ interface TutorPublicFields {
   location: string | null
   /** Parsed to a number by the server; null when the tutor has not set one. */
   hourlyRate: number | null
+  /** ISO 4217. Null on older profiles, where it was never recorded. */
+  currency: string | null
+  slug: string
+  country: string | null
+  countrySlug: string | null
+  city: string | null
+  citySlug: string | null
+  experienceYears: number | null
+  qualificationLevel: string | null
+  gender: 'FEMALE' | 'MALE' | null
+  availableDays: string[]
+  availableTimes: string[]
+  /** Our team has checked the tutor's documents. */
+  verified: boolean
   /** Whatever levels the profile stored — see TutorStudentLevel. */
   studentLevels: string[]
   /**
@@ -132,6 +146,8 @@ export interface TutorDetailDTO extends TutorPublicFields {
   availability: string | null
   experience: string | null
   education: string | null
+  institution: string | null
+  fieldOfStudy: string | null
   subjects: TutorSubject[]
 }
 
@@ -165,6 +181,18 @@ export interface TutorFilters {
   language?: string
   minRate?: number
   maxRate?: number
+  /** The currency the price range is in. */
+  currency?: string
+  /** URL slug, e.g. `ethiopia`. */
+  country?: string
+  /** URL slug, e.g. `addis-ababa`. */
+  city?: string
+  qualification?: string
+  minExperience?: number
+  verified?: boolean
+  gender?: string
+  day?: string
+  time?: string
   sort?: TutorSortOption
 }
 
@@ -174,6 +202,15 @@ export interface TutorPagination {
   limit: number
   total: number
   totalPages: number
+}
+
+/** A country with at least one public tutor, from `GET /api/public/places`. */
+export interface TutorPlace {
+  code: string
+  name: string
+  slug: string
+  tutors: number
+  cities: { name: string; slug: string; tutors: number }[]
 }
 
 /** The `data` payload of a successful `GET /api/tutors`. */
@@ -190,10 +227,8 @@ export interface TutorListResponse {
  * missing value. Callers must render honest non-numerical wording for a zero
  * instead of printing it.
  *
- * `universities` and `countries` count the distinct `education` and `location`
- * values written on APPROVED profiles. Both fields are tutor-authored free text,
- * so these are "how many distinct entries approved tutors have given", not a
- * verified institution or country list.
+ * `countries` counts real country codes. `universities` counts institutions as
+ * tutors wrote them, which is not a verified list.
  *
  * Requirements: 4.2, 4.4
  */
@@ -202,8 +237,8 @@ export interface PublicStats {
   approvedTutors: number
   /** Subjects that are active, i.e. offered in the pickers and the filters. */
   subjects: number
-  /** Distinct non-blank education entries across APPROVED profiles. */
+  /** Distinct institutions across APPROVED profiles. */
   universities: number
-  /** Distinct non-blank location entries across APPROVED profiles. */
+  /** Distinct countries across APPROVED profiles. */
   countries: number
 }

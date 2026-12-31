@@ -2,13 +2,18 @@ import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { Button } from '@/components/ui'
-import { clearAdminToken, hasAdminToken } from '@/features/adminRequests/adminSession'
+import { signOut } from '@/features/auth/authStore'
 import { cn } from '@/lib/cn'
 
 const ADMIN_LINKS = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/requests', label: 'Tutor Requests', end: false },
   { to: '/admin/tutors', label: 'Tutors', end: false },
+  { to: '/admin/users', label: 'Accounts', end: false },
+  { to: '/admin/finance', label: 'Finance', end: false },
+  { to: '/admin/messages', label: 'Messages', end: false },
+  { to: '/admin/content', label: 'Content', end: false },
+  { to: '/admin/audit', label: 'Audit log', end: false },
 ]
 
 function linkClass(isActive: boolean) {
@@ -37,23 +42,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <p className="text-lg font-bold tracking-tight text-slate-900">Tedor Tutors</p>
               <p className="text-sm font-medium text-brand-700">Admin</p>
             </div>
-            {hasAdminToken() ? (
+            <div className="flex items-center gap-2 lg:mt-4">
               <Button
                 variant="outline"
                 size="sm"
-                className="lg:mt-4"
                 onClick={() => {
-                  clearAdminToken()
-                  window.location.assign('/admin/login')
+                  // A full load, so nothing read as an admin stays in memory.
+                  void signOut().finally(() => window.location.assign('/login'))
                 }}
               >
                 Sign out
               </Button>
-            ) : null}
+              <Link to="/" className="px-2 py-1.5 text-sm font-medium text-brand-700 hover:underline">
+                View site
+              </Link>
+            </div>
           </div>
 
-          <nav aria-label="Admin" className="px-4 pb-4">
-            <ul className="flex flex-col gap-1 lg:flex-col">
+          <nav aria-label="Admin" className="overflow-x-auto px-4 pb-4">
+            <ul className="flex gap-1 whitespace-nowrap lg:flex-col">
               {ADMIN_LINKS.map((link) => (
                 <li key={link.to}>
                   <NavLink

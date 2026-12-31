@@ -69,6 +69,8 @@ async function seedProfile(overrides = {}) {
       // distinct universities, and leaving this to the column default would
       // make a stats test depend on the schema rather than on its own rows.
       education: overrides.education ?? null,
+      institution: overrides.institution ?? null,
+      countryCode: overrides.countryCode ?? null,
       hourlyRate: overrides.hourlyRate ?? null,
       // Explicit rather than left to the column default, so a test that does
       // not care about languages gets an empty list rather than "English" and
@@ -143,7 +145,7 @@ describe('GET /api/tutors — mode filter — Req 4.5', () => {
     await seedProfile({ teachingMode: 'ONLINE', displayName: 'Online Tutor' })
     const { body } = await api('/api/tutors?mode=ONLINE&limit=100')
     for (const item of body.data.items) {
-      assert.equal(item.teachingMode, 'ONLINE')
+      assert.ok(['ONLINE', 'BOTH'].includes(item.teachingMode))
     }
   })
 
@@ -151,7 +153,7 @@ describe('GET /api/tutors — mode filter — Req 4.5', () => {
     await seedProfile({ teachingMode: 'IN_PERSON', displayName: 'InPerson Tutor' })
     const { body } = await api('/api/tutors?mode=IN_PERSON&limit=100')
     for (const item of body.data.items) {
-      assert.equal(item.teachingMode, 'IN_PERSON')
+      assert.ok(['IN_PERSON', 'BOTH'].includes(item.teachingMode))
     }
   })
 })
@@ -754,13 +756,14 @@ describe('GET /api/public/stats — public homepage counts', () => {
 
   it('counts a university and a location once each, however many tutors share them', async () => {
     const university = `Stats University ${crypto.randomUUID()}`
-    const location = `Statsville-${crypto.randomUUID()}`
+    // No other test uses Antarctica.
+    const countryCode = 'AQ'
 
     const before = await counts()
 
-    await seedProfile({ displayName: 'Stats A', education: university, location })
-    await seedProfile({ displayName: 'Stats B', education: university, location })
-    await seedProfile({ displayName: 'Stats C', education: university, location })
+    await seedProfile({ displayName: 'Stats A', institution: university, countryCode })
+    await seedProfile({ displayName: 'Stats B', institution: university, countryCode })
+    await seedProfile({ displayName: 'Stats C', institution: university, countryCode })
 
     const after = await counts()
 
@@ -772,15 +775,15 @@ describe('GET /api/public/stats — public homepage counts', () => {
     assert.equal(
       after.countries - before.countries,
       1,
-      'three tutors in one location are still one country',
+      'three tutors in one country are still one country',
     )
   })
 
   it('does not count a tutor who never said where they studied or are based — Req 4.4', async () => {
     const before = await counts()
 
-    await seedProfile({ displayName: 'Stats No Education', education: null, location: null })
-    await seedProfile({ displayName: 'Stats Blank Education', education: '   ', location: '' })
+    await seedProfile({ displayName: 'Stats No Education', institution: null, countryCode: null })
+    await seedProfile({ displayName: 'Stats Blank Education', institution: '   ', location: 'Somewhere' })
 
     const after = await counts()
 

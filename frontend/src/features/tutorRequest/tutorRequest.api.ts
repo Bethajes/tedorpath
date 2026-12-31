@@ -25,6 +25,11 @@ export async function submitTutorRequest(
     // Replace low-level messages with one the visitor can act on. The
     // original is kept on the error for local debugging.
     if (error instanceof ApiError) {
+      // Rejected fields and rate limits come with advice worth reading.
+      if (error.status === 429 || error.fields?.some((field) => field.message)) {
+        const detail = error.fields?.map((field) => field.message).join(' ')
+        throw new ApiError(detail || error.message, error.status, error.code, error.fields)
+      }
       throw new ApiError(
         "We couldn't submit your request right now. Please try again.",
         error.status,

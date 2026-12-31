@@ -30,6 +30,8 @@ import {
   resolveRedirectUri,
 } from './google.js'
 import { validateLogin, validateRegister } from './validation.js'
+import { isMailEnabled } from '../../lib/mailer.js'
+import { sendVerificationEmail } from './recovery.js'
 
 /**
  * HTTP layer for /api/auth.
@@ -76,11 +78,11 @@ export async function registerHandler(req, res) {
     return
   }
 
-  const { name, email, password } = result.data
+  const { name, email, password, accountType } = result.data
 
   let user
   try {
-    user = await createUserWithCredentials({ name, email, password })
+    user = await createUserWithCredentials({ name, email, password, accountType })
   } catch (error) {
     // Two requests for the same address can race past the check below, so the
     // unique index is the real authority on duplicates.
@@ -101,6 +103,7 @@ export async function registerHandler(req, res) {
     return
   }
 
+  void sendVerificationEmail(user)
   res.status(201).json({ success: true, data: { user: toPublicUser(user) } })
 }
 
@@ -126,6 +129,12 @@ export async function loginHandler(req, res) {
   const valid = await verifyPassword(record.passwordHash, password)
   if (!valid) {
     fail(res, 401, INVALID_CREDENTIALS.code, INVALID_CREDENTIALS.message)
+    return
+  }
+
+  // Said only after the password was right, so it reveals nothing to a stranger.
+  if (record.user.status !== 'ACTIVE') {
+    fail(res, 403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Please contact Tedor Tutors.')
     return
   }
 
@@ -187,7 +196,7 @@ export function providersHandler(_req, res) {
   const providers = []
   if (isGoogleAuthEnabled()) providers.push('GOOGLE')
 
-  res.status(200).json({ success: true, data: { providers } })
+  res.status(200).json({ success: true, data: { providers, emailEnabled: isMailEnabled() } })
 }
 
 // --- Google -----------------------------------------------------------------
@@ -269,6 +278,10 @@ export async function googleCallbackHandler(req, res) {
 
     const resolved = await resolveGoogleUser(profile)
     user = resolved.user
+    if (user.status !== 'ACTIVE') {
+      backToLogin('account_suspended')
+      return
+    }
 
     await issueSession(req, res, user.id)
   } catch (error) {

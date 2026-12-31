@@ -14,6 +14,7 @@ export interface AuthContextValue {
   user: AuthUser | null
   /** Sign-in methods the server offers, e.g. `['GOOGLE']`. */
   providers: string[]
+  emailEnabled?: boolean
   signIn: (input: LoginInput) => Promise<AuthUser>
   signUp: (input: Omit<RegisterInput, 'confirmPassword'>) => Promise<AuthUser>
   signOut: () => Promise<void>

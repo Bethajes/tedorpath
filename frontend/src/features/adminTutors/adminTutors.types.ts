@@ -15,6 +15,8 @@
  * Requirements: 23.1, 24.1
  */
 
+import type { TutorDocument } from '@/features/tutorOnboarding/tutorOnboarding.api'
+
 /** Every state a tutor profile can be in. Mirrors the Prisma ProfileStatus enum. */
 export const PROFILE_STATUSES = [
   'DRAFT',
@@ -146,6 +148,10 @@ export interface AdminTutorListItem {
   teachingMode: string
   studentLevels: string[]
   hourlyRate: string | number | null
+  currency: string | null
+  slug?: string | null
+  city?: string | null
+  country?: string | null
   profileStatus: ProfileStatus
   verificationStatus: VerificationStatus
   createdAt: string
@@ -168,6 +174,17 @@ export interface AdminTutorProfile extends AdminTutorListItem {
   adminNotes: string | null
   verificationChecklist: Partial<VerificationChecklist> | null
   verifiedAt: string | null
+  availableDays?: string[]
+  contactPhone?: string | null
+  qualificationLevel?: string | null
+  fieldOfStudy?: string | null
+  department?: string | null
+  institution?: string | null
+  experienceYears?: number | null
+  grade8Result?: string | null
+  grade12Result?: string | null
+  entranceExamResult?: string | null
+  documents?: TutorDocument[]
 }
 
 export interface AdminTutorList {

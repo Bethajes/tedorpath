@@ -129,6 +129,10 @@ const validCreate = {
 async function seedProfile(userId, overrides = {}) {
   const profile = await prisma.tutorProfile.create({
     data: {
+      countryCode: 'ET',
+      city: 'Addis Ababa',
+      currency: 'ETB',
+      contactPhone: '+251900000000',
       displayName: 'Seeded Tutor',
       headline: 'Seeded headline',
       bio: 'Seeded bio',
@@ -560,7 +564,13 @@ describe('POST /api/tutor-profile/submit', () => {
 
   it('accepts a profile created through the API once a subject is added', async () => {
     const { token } = await createUser()
-    await createViaApi(token, { hourlyRate: 25 })
+    await createViaApi(token, {
+      hourlyRate: 25,
+      countryCode: 'ET',
+      city: 'Addis Ababa',
+      currency: 'ETB',
+      contactPhone: '+251900000000',
+    })
     const subjectId = await createSubject()
 
     await api('/api/tutor-profile', { method: 'PATCH', token, body: { subjectIds: [subjectId] } })

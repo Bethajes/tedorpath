@@ -134,7 +134,7 @@ export function patchTutorStatus(req, res) {
   const bodyParsed = parseStatusOrRespond(req.body, res)
   if (!bodyParsed.ok) return
 
-  updateTutorProfileStatus(idParsed.data, bodyParsed.data)
+  updateTutorProfileStatus(idParsed.data, bodyParsed.data, req)
     .then((profile) => {
       res.status(200).json({ success: true, data: profile })
     })
@@ -169,7 +169,7 @@ export function patchTutorVerification(req, res) {
   const bodyParsed = parseOrRespond(updateVerificationSchema, req.body, res)
   if (!bodyParsed.ok) return
 
-  updateTutorVerification(idParsed.data, bodyParsed.data)
+  updateTutorVerification(idParsed.data, bodyParsed.data, req)
     .then((profile) => {
       res.status(200).json({ success: true, data: profile })
     })

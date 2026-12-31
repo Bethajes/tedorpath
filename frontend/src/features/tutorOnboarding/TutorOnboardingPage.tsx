@@ -19,7 +19,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 
 import { useAuth } from '@/features/auth/useAuth'
-import { PageShell } from '@/components/layout/PageShell'
+import { ButtonLink } from '@/components/common'
+import { Container, PageShell } from '@/components/layout/PageShell'
 import { ApiError, getJson } from '@/lib/api'
 import { Button } from '@/components/ui'
 
@@ -69,6 +70,21 @@ function profileToFormData(profile: MyTutorProfile): Partial<OnboardingFormData>
     hourlyRate: profile.hourlyRate != null ? String(profile.hourlyRate) : '',
     languages: (profile.languages ?? ['English']).join(', '),
     availability: profile.availability ?? '',
+    countryCode: profile.countryCode ?? '',
+    city: profile.city ?? '',
+    currency: profile.currency ?? '',
+    contactPhone: profile.contactPhone ?? '',
+    qualificationLevel: profile.qualificationLevel ?? '',
+    gender: profile.gender ?? '',
+    institution: profile.institution ?? '',
+    fieldOfStudy: profile.fieldOfStudy ?? '',
+    department: profile.department ?? '',
+    grade8Result: profile.grade8Result ?? '',
+    grade12Result: profile.grade12Result ?? '',
+    entranceExamResult: profile.entranceExamResult ?? '',
+    experienceYears: profile.experienceYears != null ? String(profile.experienceYears) : '',
+    availableDays: profile.availableDays ?? [],
+    availableTimes: profile.availableTimes ?? [],
   }
 }
 
@@ -87,7 +103,7 @@ export function TutorOnboardingPage() {
   const [saveError, setSaveError] = useState<{ headline: string; detail: string } | null>(null)
   const [subjectOptions, setSubjectOptions] = useState<SubjectOption[]>([])
 
-  const form = useForm<OnboardingFormData>({ defaultValues: EMPTY_FORM_DATA })
+  const form = useForm<OnboardingFormData>({ defaultValues: EMPTY_FORM_DATA, mode: 'onTouched' })
 
   // Load active subjects for the preview step subject-name lookup
   useEffect(() => {
@@ -157,7 +173,7 @@ export function TutorOnboardingPage() {
 
   // Redirect unauthenticated visitors (Requirement 11.1)
   if (status === 'anonymous') {
-    return <Navigate to="/login" replace state={{ from: '/become-a-tutor' }} />
+    return <BecomeATutorIntro />
   }
 
   if (status === 'unknown' || loadingProfile) {
@@ -190,10 +206,8 @@ export function TutorOnboardingPage() {
     )
   }
 
-  // An approved or suspended profile is finished with: there is nothing left to
-  // edit, so send the tutor to the status page rather than showing a wizard
-  // that would refuse every save. Requirements: 25.3, 28.4
-  if (profileStatus === 'APPROVED' || profileStatus === 'SUSPENDED') {
+  // A suspended profile cannot be edited or resubmitted.
+  if (profileStatus === 'SUSPENDED') {
     return <Navigate to="/tutor/application-status" replace />
   }
 
@@ -203,6 +217,10 @@ export function TutorOnboardingPage() {
   if (profileStatus === 'PENDING_REVIEW') {
     return <UnderReviewNotice />
   }
+
+  // Approved tutors use the same steps to keep their profile up to date. There
+  // is nothing to submit: the last step saves.
+  const isApproved = profileStatus === 'APPROVED'
 
   /** Auto-save the current step data then advance (Requirement 11.3, 6.3). */
   async function handleNext() {
@@ -221,9 +239,8 @@ export function TutorOnboardingPage() {
       }
       setCurrentStep((s) => Math.min(s + 1, LAST_STEP) as OnboardingStepIndex)
     } catch (err) {
-      // Advancing is still allowed — the data is in the form — but a save that
-      // silently failed used to leave the user at step 8 with a profile the
-      // server had never accepted, so the reason is now shown on the step.
+      // Stay here: the reason is about the fields on this step, and moving on
+      // would hide them behind an error message on the next one.
       if (err instanceof ApiError && err.fields?.length) {
         setSaveError({
           headline: 'We could not save this step',
@@ -243,7 +260,7 @@ export function TutorOnboardingPage() {
           detail: 'Something went wrong. Your answers are still here — try again.',
         })
       }
-      setCurrentStep((s) => Math.min(s + 1, LAST_STEP) as OnboardingStepIndex)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } finally {
       setSaving(false)
     }
@@ -266,7 +283,7 @@ export function TutorOnboardingPage() {
       } else {
         await updateTutorProfile(data)
       }
-      await submitTutorProfile()
+      if (!isApproved) await submitTutorProfile()
       // Straight to the status page rather than a congratulation card: the
       // reference number and the document checklist live there, and a tutor who
       // needs to know what happens next should land somewhere that answers it.
@@ -348,9 +365,11 @@ export function TutorOnboardingPage() {
 
         {/* Page heading */}
         <header className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-ink-900">Become a Tutor</h1>
-          <p className="mt-2 text-sm text-ink-500">
-            Complete the steps below to create your public tutor profile.
+          <h1 className="text-3xl font-bold text-ink-900">{isApproved ? 'Edit your tutor profile' : 'Become a Tutor'}</h1>
+          <p className="mt-2 text-ink-600">
+            {isApproved
+              ? 'Changes appear on your public profile as soon as they are saved. If you change your name or qualifications, we will check them again.'
+              : 'Complete the steps below. Your answers are saved each time you press Next.'}
           </p>
         </header>
 
@@ -416,7 +435,7 @@ export function TutorOnboardingPage() {
                 disabled={saving}
                 type="button"
               >
-                {saving ? 'Submitting…' : 'Submit for Review'}
+                {isApproved ? (saving ? 'Saving…' : 'Save profile') : saving ? 'Submitting…' : 'Submit for Review'}
               </Button>
             ) : (
               <Button
@@ -530,4 +549,50 @@ function StepRenderer({
     )
     default: return null
   }
+}
+
+/** What a visitor, or a search engine, sees before signing in. */
+function BecomeATutorIntro() {
+  const steps = [
+    ['Create an account', 'It takes a minute. Choose “Tutor” when you sign up.'],
+    ['Build your profile', 'Your subjects, levels, experience, availability and rate.'],
+    ['Add your documents', 'Only you and our review team can open them.'],
+    ['We review it', 'A person on our team checks every application before a profile goes public.'],
+  ]
+  return (
+    <PageShell>
+      <Container className="max-w-4xl">
+        <h1 className="text-3xl font-bold sm:text-4xl">Become a tutor</h1>
+        <p className="mt-4 max-w-2xl text-lg text-ink-600">
+          Teach the subjects you know best, online or in person. Families find you in our directory, and our team also offers you requests that fit.
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <ButtonLink to="/register?as=tutor" variant="accent">
+            Start your application
+          </ButtonLink>
+          <Link to="/login" state={{ from: '/become-a-tutor' }} className="rounded-lg border border-ink-200 px-5 py-3 text-[0.95rem] font-medium text-ink-800 hover:bg-ink-50">
+            I already have an account
+          </Link>
+        </div>
+        <h2 className="mt-14 text-2xl font-bold">How it works</h2>
+        <ol className="mt-6 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          {steps.map(([title, text], index) => (
+            <li key={title} className="flex gap-4">
+              <span aria-hidden="true" className="text-3xl font-bold text-brand-600 tabular-nums">
+                {index + 1}
+              </span>
+              <span>
+                <span className="block text-lg font-semibold text-ink-900">{title}</span>
+                <span className="mt-1 block text-ink-600">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <h2 className="mt-14 text-2xl font-bold">What stays private</h2>
+        <p className="mt-3 max-w-2xl text-ink-600">
+          Your phone number, email address, exam results and documents are never shown on your public profile.
+        </p>
+      </Container>
+    </PageShell>
+  )
 }

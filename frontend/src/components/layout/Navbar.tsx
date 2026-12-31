@@ -26,11 +26,9 @@ interface NavItem {
  */
 const NAV_ITEMS: NavItem[] = [
   { to: '/tutors', label: 'Find a Tutor', key: 'find-a-tutor' },
+  { to: '/subjects', label: 'Subjects', key: 'subjects' },
+  { to: '/services', label: 'Services', key: 'services' },
   { to: '/#how-it-works', label: 'How It Works', anchor: true, key: 'how-it-works' },
-  // The homepage's subject index is gone, so this goes to the directory, where
-  // subjects are a filter rather than a page of their own. Left pointing at
-  // /#subjects it would scroll a viewport and stop.
-  { to: '/tutors', label: 'Subjects', key: 'subjects' },
   { to: '/become-a-tutor', label: 'Become a Tutor', key: 'become-a-tutor' },
   { to: '/about', label: 'About', key: 'about' },
 ]
@@ -168,7 +166,7 @@ export function Navbar() {
 
             <Link
               to="/tutors"
-              className="ml-3 inline-flex items-center rounded-md bg-accent-500 px-5 py-2.5 text-[0.95rem] font-semibold text-white transition-colors hover:bg-accent-600"
+              className="ml-3 inline-flex items-center rounded-md bg-accent-500 px-5 py-2.5 text-[0.95rem] font-semibold text-ink-950 transition-colors hover:bg-accent-400"
             >
               Find a Tutor
             </Link>
@@ -256,7 +254,7 @@ export function Navbar() {
               <Link
                 to="/tutors"
                 onClick={closeMenu}
-                className="block rounded-md bg-accent-500 px-4 py-3.5 text-center text-base font-semibold text-white transition-colors hover:bg-accent-600"
+                className="block rounded-md bg-accent-500 px-4 py-3.5 text-center text-base font-semibold text-ink-950 transition-colors hover:bg-accent-400"
               >
                 Find a Tutor
               </Link>

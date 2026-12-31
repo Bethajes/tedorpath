@@ -8,7 +8,9 @@ import { getTutor } from '@/features/tutors/tutors.api'
 import { TEACHING_MODE_LABELS } from '@/features/tutors/tutors.types'
 import type { TutorDetailDTO } from '@/features/tutors/tutors.types'
 import { ApiError, resolveImageUrl } from '@/lib/api'
+import { VerifiedBadge } from '@/features/tutors/components/VerifiedBadge'
 import { cn } from '@/lib/cn'
+import { DAYS, QUALIFICATIONS, TIMES, formatMoney, labelOf } from '@/lib/format'
 import { useAsyncData } from '@/lib/useAsyncData'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
@@ -264,10 +266,56 @@ function ProfileFacts({ tutor }: { tutor: TutorDetailDTO }) {
         <dd className="text-ink-900">{TEACHING_MODE_LABELS[tutor.teachingMode]}</dd>
       </div>
 
-      {tutor.location ? (
+      {tutor.city || tutor.country || tutor.location ? (
         <div>
           <dt className="font-medium text-ink-500">Location</dt>
-          <dd className="text-ink-900">{tutor.location}</dd>
+          <dd className="text-ink-900">
+            {tutor.countrySlug && tutor.country ? (
+              <>
+                {tutor.city && tutor.citySlug ? (
+                  <>
+                    <Link to={`/tutors/${tutor.countrySlug}/${tutor.citySlug}`} className="underline underline-offset-2">
+                      {tutor.city}
+                    </Link>
+                    {', '}
+                  </>
+                ) : null}
+                <Link to={`/tutors/${tutor.countrySlug}`} className="underline underline-offset-2">
+                  {tutor.country}
+                </Link>
+              </>
+            ) : (
+              tutor.location
+            )}
+          </dd>
+        </div>
+      ) : null}
+
+      {tutor.experienceYears ? (
+        <div>
+          <dt className="font-medium text-ink-500">Teaching experience</dt>
+          <dd className="text-ink-900">
+            {tutor.experienceYears} {tutor.experienceYears === 1 ? 'year' : 'years'}
+          </dd>
+        </div>
+      ) : null}
+
+      {tutor.qualificationLevel ? (
+        <div>
+          <dt className="font-medium text-ink-500">Qualification</dt>
+          <dd className="text-ink-900">
+            {[labelOf(QUALIFICATIONS, tutor.qualificationLevel), tutor.fieldOfStudy, tutor.institution].filter(Boolean).join(', ')}
+          </dd>
+        </div>
+      ) : null}
+
+      {tutor.availableDays?.length > 0 ? (
+        <div>
+          <dt className="font-medium text-ink-500">Usually available</dt>
+          <dd className="text-ink-900">
+            {tutor.availableDays.map((day) => labelOf(DAYS, day)).join(', ')}
+            {tutor.availableTimes.length > 0 ? ` (${tutor.availableTimes.map((time) => labelOf(TIMES, time).toLowerCase()).join(', ')})` : ''}
+          </dd>
         </div>
       ) : null}
 
@@ -275,12 +323,7 @@ function ProfileFacts({ tutor }: { tutor: TutorDetailDTO }) {
         <div>
           <dt className="font-medium text-ink-500">Hourly rate</dt>
           <dd className="text-ink-900">
-            {/*
-              No currency symbol: the API sends a bare number and no currency
-              field, so printing "$" or "ETB" here would be inventing data.
-              A rate of 0 is a real price and is shown like any other.
-            */}
-            {tutor.hourlyRate} per hour
+            {formatMoney(tutor.hourlyRate, tutor.currency)} per hour
           </dd>
         </div>
       ) : null}
@@ -346,6 +389,7 @@ export function TutorProfileView({ tutor }: { tutor: TutorDetailDTO }) {
           <h1 className="text-3xl font-bold tracking-[-0.02em] text-ink-900 sm:text-4xl">
             {tutor.displayName}
           </h1>
+          {tutor.verified ? <VerifiedBadge className="mt-2" /> : null}
           <p className="mt-2 text-lg text-ink-600">{tutor.headline}</p>
 
           <ProfileFacts tutor={tutor} />
@@ -414,7 +458,7 @@ export function TutorProfileView({ tutor }: { tutor: TutorDetailDTO }) {
               <CardBody>
                 <RequestTutorLink tutor={tutor} variant="panel" />
                 <p className="mt-3 text-sm text-ink-600">
-                  Tell us what you need to learn and {tutor.displayName} will receive your request.
+                  Tell us what you need to learn. Our team checks that {tutor.displayName} is available and gets back to you.
                 </p>
               </CardBody>
             </Card>

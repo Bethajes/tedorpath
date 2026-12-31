@@ -32,6 +32,13 @@ export const PUBLIC_USER_SELECT = {
   role: true,
   image: true,
   createdAt: true,
+  accountType: true,
+  status: true,
+  emailVerifiedAt: true,
+  countryCode: true,
+  city: true,
+  timezone: true,
+  emailNotifications: true,
 }
 
 /** Prisma's "unique constraint failed" code. Checked by shape so a version
@@ -49,6 +56,12 @@ export function toPublicUser(user) {
     role: user.role,
     image: user.image ?? null,
     createdAt: user.createdAt,
+    accountType: user.accountType,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    countryCode: user.countryCode ?? null,
+    city: user.city ?? null,
+    timezone: user.timezone ?? null,
+    emailNotifications: user.emailNotifications,
   }
 }
 
@@ -72,12 +85,12 @@ export function hashSessionToken(token) {
  * registration produces a CLIENT and nothing else. The two rows are written in
  * one transaction so a user can never end up without a way to sign in.
  */
-export async function createUserWithCredentials({ name, email, password }) {
+export async function createUserWithCredentials({ name, email, password, accountType }) {
   const passwordHash = await hashPassword(password)
 
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
-      data: { name, email, role: 'CLIENT' },
+      data: { name, email, role: 'CLIENT', accountType },
       select: PUBLIC_USER_SELECT,
     })
 
@@ -159,6 +172,8 @@ export async function findSessionByToken(token) {
 
   if (!session || session.revokedAt) return null
   if (session.expiresAt.getTime() <= Date.now()) return null
+  // Suspension takes effect on the very next request, not at session expiry.
+  if (session.user.status !== 'ACTIVE') return null
 
   return session
 }
@@ -288,7 +303,7 @@ export async function resolveGoogleUser(profile) {
 
   const byEmail = await prisma.user.findUnique({
     where: { email: profile.email },
-    select: { ...PUBLIC_USER_SELECT, emailVerifiedAt: true },
+    select: PUBLIC_USER_SELECT,
   })
 
   if (byEmail) {
@@ -310,10 +325,21 @@ export async function resolveGoogleUser(profile) {
 
     // Google has vouched for the address, so record that even if an earlier
     // self-registered account had not verified it.
-    await prisma.user.update({
-      where: { id: byEmail.id },
-      data: { emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date() },
-    })
+    //
+    // If it had not, whoever chose that password never proved they own the
+    // address: it may be somebody who registered it first and waited for the
+    // real owner to arrive. Their password and sessions are removed, and the
+    // owner can set a new password with "Forgot password".
+    if (!byEmail.emailVerifiedAt) {
+      await prisma.$transaction([
+        prisma.account.deleteMany({ where: { userId: byEmail.id, provider: 'CREDENTIALS' } }),
+        prisma.session.updateMany({
+          where: { userId: byEmail.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        }),
+        prisma.user.update({ where: { id: byEmail.id }, data: { emailVerifiedAt: new Date() } }),
+      ])
+    }
 
     return { user: { ...byEmail, emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date() }, created: false }
   }
@@ -328,7 +354,7 @@ export async function resolveGoogleUser(profile) {
         role: 'CLIENT',
         emailVerifiedAt: new Date(),
       },
-      select: { ...PUBLIC_USER_SELECT, emailVerifiedAt: true },
+      select: PUBLIC_USER_SELECT,
     })
 
     await tx.account.create({
@@ -339,4 +365,97 @@ export async function resolveGoogleUser(profile) {
   })
 
   return { user, created: true }
+}
+
+// --- Emailed tokens: password reset and email verification ------------------
+
+const TOKEN_TTL_MS = {
+  PASSWORD_RESET: 60 * 60 * 1000,
+  EMAIL_VERIFICATION: 3 * MILLISECONDS_PER_DAY,
+}
+
+/** Issues a single-use token. Any earlier one for the same purpose stops working. */
+export async function createAuthToken(userId, purpose) {
+  const token = generateSessionToken()
+  await prisma.$transaction([
+    prisma.authToken.deleteMany({ where: { userId, purpose } }),
+    prisma.authToken.create({
+      data: {
+        userId,
+        purpose,
+        tokenHash: hashSessionToken(token),
+        expiresAt: new Date(Date.now() + TOKEN_TTL_MS[purpose]),
+      },
+    }),
+  ])
+  return token
+}
+
+/** Claims a token inside a transaction. Two concurrent uses cannot both win. */
+async function claimToken(tx, token, purpose) {
+  const tokenHash = hashSessionToken(token)
+  const { count } = await tx.authToken.updateMany({
+    where: { tokenHash, purpose, usedAt: null, expiresAt: { gt: new Date() } },
+    data: { usedAt: new Date() },
+  })
+  if (count !== 1) return null
+  return tx.authToken.findUnique({ where: { tokenHash }, select: { userId: true } })
+}
+
+async function writePassword(tx, userId, passwordHash) {
+  const { email } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })
+  await tx.account.upsert({
+    where: { provider_providerAccountId: { provider: 'CREDENTIALS', providerAccountId: email } },
+    update: { passwordHash },
+    create: { userId, provider: 'CREDENTIALS', providerAccountId: email, passwordHash },
+  })
+}
+
+/**
+ * Sets a new password from an emailed token.
+ *
+ * Every session is revoked: a reset is what someone does when they think
+ * another person is in their account. Receiving the email also proves the
+ * address, so it is marked verified.
+ */
+export async function resetPassword(token, password) {
+  const passwordHash = await hashPassword(password)
+  return prisma.$transaction(async (tx) => {
+    const claimed = await claimToken(tx, token, 'PASSWORD_RESET')
+    if (!claimed) return null
+    await writePassword(tx, claimed.userId, passwordHash)
+    await tx.session.updateMany({
+      where: { userId: claimed.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    })
+    await tx.user.updateMany({
+      where: { id: claimed.userId, emailVerifiedAt: null },
+      data: { emailVerifiedAt: new Date() },
+    })
+    return claimed.userId
+  })
+}
+
+export async function verifyEmail(token) {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await claimToken(tx, token, 'EMAIL_VERIFICATION')
+    if (!claimed) return null
+    await tx.user.updateMany({
+      where: { id: claimed.userId, emailVerifiedAt: null },
+      data: { emailVerifiedAt: new Date() },
+    })
+    return claimed.userId
+  })
+}
+
+/** Changes the password of a signed-in user and signs out their other devices. */
+export async function changePassword(userId, password, keepSessionId) {
+  const passwordHash = await hashPassword(password)
+  await prisma.$transaction(async (tx) => {
+    await writePassword(tx, userId, passwordHash)
+    await tx.session.updateMany({
+      where: { userId, revokedAt: null, id: { not: keepSessionId } },
+      data: { revokedAt: new Date() },
+    })
+  })
 }

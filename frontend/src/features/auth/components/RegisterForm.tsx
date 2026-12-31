@@ -7,14 +7,21 @@ import { ApiError } from '@/lib/api'
 
 import { signUp } from '../authStore'
 import { PASSWORD_HINT, registerSchema, type RegisterValues } from '../auth.schema'
-import type { AuthUser } from '../auth.types'
+import type { AccountType, AuthUser } from '../auth.types'
 
 const DEFAULT_VALUES: RegisterValues = {
   name: '',
   email: '',
   password: '',
   confirmPassword: '',
+  accountType: 'STUDENT',
 }
+
+const ACCOUNT_TYPES = [
+  ['STUDENT', 'Student'],
+  ['PARENT', 'Parent'],
+  ['TUTOR', 'Tutor'],
+] as const
 
 /** react-hook-form types errors loosely; this pulls the message back out. */
 function errorMessage(
@@ -31,7 +38,7 @@ function errorMessage(
 
 type TextFieldProps = {
   form: UseFormReturn<RegisterValues>
-  name: FieldPath<RegisterValues>
+  name: Exclude<FieldPath<RegisterValues>, 'accountType'>
   label: string
   type: 'text' | 'email' | 'password'
   autoComplete: string
@@ -69,16 +76,17 @@ function TextField({
 export interface RegisterFormProps {
   /** Called with the new user; the API signs them in as part of registering. */
   onSuccess: (user: AuthUser) => void
+  accountType?: AccountType
 }
 
-export function RegisterForm({ onSuccess }: RegisterFormProps) {
+export function RegisterForm({ onSuccess, accountType = 'STUDENT' }: RegisterFormProps) {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     mode: 'onBlur',
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: { ...DEFAULT_VALUES, accountType },
   })
 
   // Guards against a second submit arriving before the button is disabled:
@@ -116,6 +124,21 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {submitError ? <Alert tone="error">{submitError}</Alert> : null}
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium text-ink-800">I am a</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {ACCOUNT_TYPES.map(([value, label]) => (
+            <label
+              key={value}
+              className="flex cursor-pointer items-center justify-center rounded-lg border border-ink-200 bg-white px-2 py-3 text-center text-[0.95rem] font-medium text-ink-700 has-checked:border-brand-600 has-checked:bg-brand-50 has-checked:text-brand-800 has-focus-visible:outline-2 has-focus-visible:outline-brand-600"
+            >
+              <input type="radio" value={value} {...form.register('accountType')} className="sr-only" />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <TextField
         form={form}

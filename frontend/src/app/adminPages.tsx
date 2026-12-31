@@ -19,10 +19,6 @@ export function AdminFallback() {
   )
 }
 
-export const AdminLoginPage = lazy(() =>
-  import('@/pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
-)
-
 export const AdminDashboardPage = lazy(() =>
   import('@/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 )
@@ -41,4 +37,15 @@ export const AdminTutorsPage = lazy(() =>
 
 export const AdminTutorReviewPage = lazy(() =>
   import('@/pages/AdminTutorReviewPage').then((m) => ({ default: m.AdminTutorReviewPage })),
+)
+
+const operations = () => import('@/features/admin/OperationsPages')
+export const AdminUsersPage = lazy(() => operations().then((m) => ({ default: m.AdminUsersPage })))
+export const AdminMessagesPage = lazy(() => operations().then((m) => ({ default: m.AdminMessagesPage })))
+export const AdminAuditPage = lazy(() => operations().then((m) => ({ default: m.AdminAuditPage })))
+export const AdminFinancePage = lazy(() =>
+  import('@/features/admin/FinancePage').then((m) => ({ default: m.AdminFinancePage })),
+)
+export const AdminContentPage = lazy(() =>
+  import('@/features/admin/ContentPage').then((m) => ({ default: m.AdminContentPage })),
 )

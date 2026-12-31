@@ -45,6 +45,7 @@ export const registerSchema = z
     email,
     password,
     confirmPassword: z.string().min(1, 'Confirm your password.'),
+    accountType: z.enum(['STUDENT', 'PARENT', 'TUTOR']),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ['confirmPassword'],

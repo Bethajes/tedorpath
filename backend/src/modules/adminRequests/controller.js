@@ -1,3 +1,4 @@
+import { HttpError, notFound, sendError } from '../../lib/http.js'
 import {
   deleteTutorRequest,
   getRequestStats,
@@ -94,17 +95,14 @@ export function patchRequest(req, res) {
   const bodyParsed = parseOrRespond(updateRequestSchema, req.body ?? {}, res)
   if (!bodyParsed.ok) return
 
-  updateTutorRequest(idParsed.data, bodyParsed.data)
+  updateTutorRequest(idParsed.data, bodyParsed.data, req)
     .then((record) => {
+      if (!record) throw notFound('Tutor request')
       res.status(200).json({ success: true, data: record })
     })
     .catch((error) => {
-      // Prisma throws when the id is well-formed but absent.
-      if (error?.code === 'P2025') {
-        res.status(404).json({
-          success: false,
-          error: { code: 'NOT_FOUND', message: 'Tutor request not found.' },
-        })
+      if (error instanceof HttpError) {
+        sendError(res, error.status, error.code, error.message)
         return
       }
       console.error('[admin] failed to update request:', error)
@@ -119,7 +117,7 @@ export function removeRequest(req, res) {
   const parsed = parseOrRespond(idParamSchema, req.params.id, res)
   if (!parsed.ok) return
 
-  deleteTutorRequest(parsed.data)
+  deleteTutorRequest(parsed.data, req)
     .then((deleted) => {
       if (!deleted) {
         res.status(404).json({

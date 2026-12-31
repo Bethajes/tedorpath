@@ -1,61 +1,97 @@
-import cors from 'cors'
-import express from 'express'
 import path from 'node:path'
 
+import compression from 'compression'
+import cors from 'cors'
+import express from 'express'
+import helmet from 'helmet'
+
 import { env } from './config/env.js'
+import { HttpError, sendError } from './lib/http.js'
+import { requestLog } from './middleware/requestLog.js'
+import { apiLimiter, requireTrustedOrigin } from './middleware/security.js'
+import { accountRouter } from './modules/account/index.js'
 import { adminRequestsRouter } from './modules/adminRequests/index.js'
 import { adminTutorsRouter } from './modules/adminTutors/index.js'
+import { adminUsersRouter } from './modules/adminUsers/index.js'
+import { assignmentsRouter } from './modules/assignments/index.js'
 import { authRouter } from './modules/auth/index.js'
+import { adminContentRouter, contentRouter } from './modules/content/index.js'
+import { adminDocumentsRouter, documentsRouter } from './modules/documents/index.js'
+import { adminFinanceRouter, earningsRouter } from './modules/finance/index.js'
+import { chapaWebhook, paymentsRouter } from './modules/payments/index.js'
+import { frontendRouter, seoRouter } from './modules/seo/index.js'
 import { subjectsRouter } from './modules/subjects/index.js'
-import { uploadsRouter } from './modules/uploads/index.js'
 import { tutorProfileRouter } from './modules/tutorProfile/index.js'
 import { tutorRequestsRouter } from './modules/tutorRequests/index.js'
 import { publicRouter, tutorsRouter } from './modules/tutors/index.js'
+import { uploadsRouter } from './modules/uploads/index.js'
 import { healthRouter } from './routes/health.js'
 
 /**
  * Express app.
  *
- * The origin allow-list comes from CORS_ORIGINS so it can be tightened per
- * environment; a wildcard is never used implicitly.
+ * With FRONTEND_DIST set it also serves the website, so one process on one
+ * origin runs everything and the session cookie is always first-party.
  */
 export function createApp() {
   const app = express()
 
+  app.disable('x-powered-by')
+  // Without this every visitor behind a proxy shares one rate limit; with it
+  // set too high a visitor can choose their own address. See .env.example.
+  app.set('trust proxy', env.trustProxy)
+  if (env.isProduction) app.use(requestLog)
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          // Tutors may link a photo hosted elsewhere.
+          imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'none'"],
+          ...(env.isProduction && { upgradeInsecureRequests: [] }),
+        },
+      },
+      strictTransportSecurity: env.isProduction ? { maxAge: 31_536_000, includeSubDomains: false } : false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  )
+  app.use(compression())
+
   const allowedOrigins = env.corsOrigins
   app.use(
+    '/api',
     cors({
       origin(origin, callback) {
-        // Same-origin/non-browser callers (curl, health checks) send no origin.
-        if (!origin) {
-          callback(null, true)
-          return
-        }
-        callback(null, allowedOrigins.includes(origin))
+        // Same-origin and non-browser callers send no origin.
+        callback(null, !origin || allowedOrigins.includes(origin))
       },
-      // Sessions are carried in an HttpOnly cookie, so a cross-origin request
-      // from an allow-listed frontend has to be allowed to send it. This is only
-      // safe because the origin above is an explicit allow-list: the cors
-      // package refuses to pair `*` with credentials, and we never ask for it.
+      // Safe only because the origin above is an explicit allow-list.
       credentials: true,
     }),
   )
-  app.use(express.json({ limit: '100kb' }))
+
+  // Before the JSON parser: the signature covers the exact bytes received.
+  app.post('/api/payments/chapa/webhook', express.raw({ type: () => true, limit: '100kb' }), chapaWebhook)
 
   app.use('/api/health', healthRouter)
-  app.use('/api/auth', authRouter)
-  app.use('/api/tutor-requests', tutorRequestsRouter)
-  app.use('/api/tutors', tutorsRouter)
-  app.use('/api/public', publicRouter)
-  app.use('/api/subjects', subjectsRouter)
-  app.use('/api/tutor-profile', tutorProfileRouter)
-  // Uploaded profile photos. Mounted before the 404 fallback below so stored
-  // URLs keep resolving.
-  app.use('/api/tutor-profile', uploadsRouter)
+  app.use('/api', apiLimiter, requireTrustedOrigin, (_req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex')
+    next()
+  })
+  app.use(express.json({ limit: '100kb' }))
 
-  // Uploaded images, served straight from disk. `nosniff` matters here: it
-  // stops a browser from re-interpreting a file whose extension says image but
-  // whose content is something else.
+  // Uploaded photos. `nosniff` (set by helmet) stops a browser from treating a
+  // file as anything but the image its extension says.
   app.use(
     '/api/uploads',
     express.static(path.resolve(env.uploadDir), {
@@ -63,41 +99,54 @@ export function createApp() {
       dotfiles: 'deny',
       maxAge: '30d',
       setHeaders(res) {
-        res.setHeader('X-Content-Type-Options', 'nosniff')
-        res.setHeader('Content-Disposition', 'inline')
+        res.set('Content-Disposition', 'inline')
+        res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+        res.removeHeader('X-Robots-Tag')
       },
     }),
   )
-  // Admin surface. Not public: guarded by requireAdmin (see
-  // src/middleware/adminAuth.js) and disabled in production unless
-  // ADMIN_API_TOKEN is configured.
-  app.use('/api/admin', adminRequestsRouter)
-  app.use('/api/admin', adminTutorsRouter)
 
-  // Unmatched /api paths answer with the standard error envelope. Express's
-  // default 404 is an HTML page, which a JSON client cannot parse — it reports
-  // "unexpected response" instead of the real cause (a wrong or missing route).
-  app.use('/api', (_req, res) => {
-    res.status(404).json({
-      success: false,
-      error: { code: 'NOT_FOUND', message: 'Endpoint not found.' },
-    })
-  })
+  app.use('/api/auth', authRouter)
+  app.use('/api/account', accountRouter)
+  app.use('/api/assignments', assignmentsRouter)
+  app.use('/api/earnings', earningsRouter)
+  app.use('/api/content', contentRouter)
+  app.use('/api/tutor-requests', tutorRequestsRouter)
+  app.use('/api/tutors', tutorsRouter)
+  app.use('/api/public', publicRouter)
+  app.use('/api/subjects', subjectsRouter)
+  app.use('/api/tutor-profile', uploadsRouter, documentsRouter, tutorProfileRouter)
+  app.use('/api', paymentsRouter)
+  app.use(
+    '/api/admin',
+    adminRequestsRouter,
+    adminTutorsRouter,
+    adminUsersRouter,
+    adminDocumentsRouter,
+    adminFinanceRouter,
+    adminContentRouter,
+  )
+  app.use(seoRouter)
 
-  // Malformed JSON bodies are handled here so they do not surface as a 500.
-  app.use((error, _req, res, _next) => {
-    if (error?.type === 'entity.parse.failed' || error instanceof SyntaxError) {
-      res.status(400).json({
-        success: false,
-        error: { code: 'VALIDATION_ERROR', message: 'Request body must be valid JSON.' },
-      })
-      return
+  app.use('/api', (_req, res) => sendError(res, 404, 'NOT_FOUND', 'Endpoint not found.'))
+
+  if (env.frontendDist) app.use(frontendRouter(env.frontendDist))
+
+  app.use((error, _req, res, next) => {
+    if (res.headersSent) return next(error)
+    if (error instanceof HttpError) {
+      return sendError(res, error.status, error.code, error.message, error.fields)
     }
+    if (error?.type === 'entity.parse.failed' || error instanceof SyntaxError) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Request body must be valid JSON.')
+    }
+    if (error?.type === 'entity.too.large') {
+      return sendError(res, 413, 'TOO_LARGE', 'That request is too large.')
+    }
+    if (error?.status === 404) return sendError(res, 404, 'NOT_FOUND', 'Not found.')
+    // The cause is for operators. Clients never see database or stack details.
     console.error('[api] unhandled error:', error)
-    res.status(500).json({
-      success: false,
-      error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' },
-    })
+    sendError(res, 500, 'INTERNAL_ERROR', 'Something went wrong. Please try again.')
   })
 
   return app

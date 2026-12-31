@@ -6,7 +6,7 @@
  */
 
 import type { UseFormReturn } from 'react-hook-form'
-import { Field, Textarea } from '@/components/ui'
+import { Field, Input, Textarea } from '@/components/ui'
 import { FormSection, FullWidth } from '@/components/form/FormSection'
 import type { OnboardingFormData } from '../tutorOnboarding.types'
 
@@ -26,6 +26,17 @@ export function ExperienceStep({ form }: ExperienceStepProps) {
         title="Teaching Experience"
         description="Describe your tutoring background, previous students, and any relevant professional experience."
       >
+        <Field id="experienceYears" label="Years of teaching" error={errors.experienceYears?.message}>
+          {(fieldProps) => (
+            <Input
+              {...register('experienceYears', { validate: (value) => value === '' || (/^\d{1,2}$/.test(value) && Number(value) <= 70) || 'Enter whole years, such as 3.' })}
+              {...fieldProps}
+              inputMode="numeric"
+              placeholder="3"
+              invalid={Boolean(errors.experienceYears)}
+            />
+          )}
+        </Field>
         <FullWidth>
           <Field
             id="experience"
@@ -39,7 +50,7 @@ export function ExperienceStep({ form }: ExperienceStepProps) {
                 {...fieldProps}
                 rows={8}
                 maxLength={2000}
-                placeholder="e.g. I have been tutoring A-Level Mathematics for 5 years, helping over 50 students achieve their target grades…"
+                placeholder="Where you have taught, which grades, and what your students were preparing for."
                 invalid={Boolean(errors.experience)}
               />
             )}

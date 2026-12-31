@@ -63,29 +63,11 @@ function normaliseFields(fields: Array<ApiFieldError | string> | undefined): Api
   return fields.map((f) => (typeof f === 'string' ? { field: f } : f))
 }
 
-/**
- * Supplies the admin access token, if the operator has entered one.
- *
- * The token is NOT baked into the bundle: it is never read from a `VITE_*`
- * variable, because everything prefixed `VITE_` is inlined into the browser
- * build. The admin session registers a provider here at runtime.
- */
-type TokenProvider = () => string | null
-
-let tokenProvider: TokenProvider = () => null
-
-export function setAuthTokenProvider(provider: TokenProvider): void {
-  tokenProvider = provider
-}
-
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 async function requestJson<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-
-  const token = tokenProvider()
-  if (token) headers.Authorization = `Bearer ${token}`
 
   let response: Response
   try {
@@ -172,15 +154,10 @@ export async function postFile<T>(
   const form = new FormData()
   form.append(fieldName, file)
 
-  const token = tokenProvider()
-  const headers: Record<string, string> = {}
-  if (token) headers.Authorization = `Bearer ${token}`
-
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
-      headers,
       credentials: 'include',
       body: form,
     })
@@ -205,4 +182,49 @@ export async function postFile<T>(
   }
 
   return envelope.data as T
+}
+
+/**
+ * POST form data and report how much has been sent.
+ *
+ * XMLHttpRequest because fetch cannot report upload progress, and on a slow
+ * connection a 10 MB document with no sign of movement looks broken.
+ */
+export function uploadWithProgress<T>(
+  path: string,
+  fields: Record<string, string | File>,
+  onProgress: (percent: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData()
+    for (const [name, value] of Object.entries(fields)) form.append(name, value)
+
+    const request = new XMLHttpRequest()
+    request.open('POST', `${API_BASE_URL}${path}`)
+    request.withCredentials = true
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100))
+    }
+    request.onerror = () => reject(new ApiError('We could not reach the server. Please try again.', 0, 'NETWORK_ERROR'))
+    request.onload = () => {
+      let envelope: ApiEnvelope | null = null
+      try {
+        envelope = JSON.parse(request.responseText) as ApiEnvelope
+      } catch {
+        // Handled below as an unexpected response.
+      }
+      if (request.status < 300 && envelope?.success) resolve(envelope.data as T)
+      else {
+        reject(
+          new ApiError(
+            envelope?.error?.message ?? 'The server returned an unexpected response.',
+            request.status,
+            envelope?.error?.code ?? 'BAD_RESPONSE',
+            normaliseFields(envelope?.error?.fields),
+          ),
+        )
+      }
+    }
+    request.send(form)
+  })
 }

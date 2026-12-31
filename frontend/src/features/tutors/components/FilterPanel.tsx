@@ -1,34 +1,47 @@
-import { useEffect, useRef, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 
-import { Field, Input, Select } from '@/components/ui'
+import { Input, Select } from '@/components/ui'
 import { Button } from '@/components/ui/Button'
+import { getJson } from '@/lib/api'
+import { CURRENCIES, DAYS, QUALIFICATIONS, TIMES } from '@/lib/format'
 import { EDUCATION_LEVELS } from '@/types/tutorRequest'
 
-import type { TeachingMode, TutorFilters } from '../tutors.types'
+import { getTutorPlaces } from '../tutors.api'
+import type { TeachingMode, TutorFilters, TutorPlace } from '../tutors.types'
 import { TEACHING_MODES } from '../tutors.types'
 
-/**
- * The set of subjects seeded in the database, ordered as in the backend
- * SUBJECTS constant. A real implementation could fetch
- * `GET /api/subjects?active=true` and render whatever the server returns, but
- * that would require a loader and a loading state here. Because the list is
- * stable (it mirrors the backend seed data), it is defined as a constant so
- * the filter panel renders immediately without waiting for an extra fetch.
- *
- * Each entry carries the slug sent to the API and the label shown to the user.
- */
-const SUBJECT_OPTIONS: { slug: string; label: string }[] = [
-  { slug: 'mathematics', label: 'Mathematics' },
-  { slug: 'physics', label: 'Physics' },
-  { slug: 'chemistry', label: 'Chemistry' },
-  { slug: 'biology', label: 'Biology' },
-  { slug: 'english', label: 'English' },
-  { slug: 'programming', label: 'Programming' },
-  { slug: 'ai-technology', label: 'AI & Technology' },
-  { slug: 'university-course', label: 'University Course' },
-  { slug: 'exam-preparation', label: 'Exam Preparation' },
-  { slug: 'other', label: 'Other' },
-]
+/** A menu that filters on one value, with "any" as its first option. */
+function Choice({
+  id,
+  label,
+  any,
+  value,
+  options,
+  onChange,
+}: {
+  id: string
+  label: string
+  any: string
+  value: string | undefined
+  options: readonly (readonly [string, string])[]
+  onChange: (value: string | undefined) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-ink-800">
+        {label}
+      </label>
+      <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">{any}</option>
+        {options.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </Select>
+    </div>
+  )
+}
 
 const TEACHING_MODE_LABELS: Record<TeachingMode, string> = {
   ONLINE: 'Online',
@@ -39,6 +52,8 @@ const TEACHING_MODE_LABELS: Record<TeachingMode, string> = {
 export interface FilterPanelProps {
   /** Current filter values, controlled from the parent page. */
   filters: TutorFilters
+  /** Filters the page itself has set. Their controls are not offered. */
+  fixed?: TutorFilters
   /**
    * Called whenever the user changes any filter control.
    * The parent is responsible for fetching new results; this component never
@@ -70,26 +85,19 @@ export interface FilterPanelProps {
  *
  * Requirements: 8.7, 8.8, 10.1–10.5
  */
-export function FilterPanel({ filters, onChange, isOpen = false, onClose }: FilterPanelProps) {
+export function FilterPanel({ filters, fixed = {}, onChange, isOpen = false, onClose }: FilterPanelProps) {
+  const [subjects, setSubjects] = useState<{ slug: string; name: string }[]>([])
+  const [places, setPlaces] = useState<TutorPlace[]>([])
+  useEffect(() => {
+    // Both lists are conveniences: without them the text search still works.
+    getJson<{ slug: string; name: string }[]>('/api/subjects').then((rows) => Array.isArray(rows) && setSubjects(rows), () => {})
+    getTutorPlaces().then((rows) => Array.isArray(rows) && setPlaces(rows), () => {})
+  }, [])
+  const country = places.find((place) => place.slug === (fixed.country ?? filters.country))
+
   /** Merge one changed key into the existing filter object. */
   function update<K extends keyof TutorFilters>(key: K, value: TutorFilters[K]) {
     onChange({ ...filters, [key]: value })
-  }
-
-  function handleSubjectChange(e: ChangeEvent<HTMLSelectElement>) {
-    update('subject', e.target.value || undefined)
-  }
-
-  function handleLevelChange(e: ChangeEvent<HTMLSelectElement>) {
-    update('studentLevel', (e.target.value as TutorFilters['studentLevel']) || undefined)
-  }
-
-  function handleModeChange(e: ChangeEvent<HTMLSelectElement>) {
-    update('mode', (e.target.value as TeachingMode) || undefined)
-  }
-
-  function handleLocationChange(e: ChangeEvent<HTMLInputElement>) {
-    update('location', e.target.value || undefined)
   }
 
   function handleLanguageChange(e: ChangeEvent<HTMLInputElement>) {
@@ -110,14 +118,7 @@ export function FilterPanel({ filters, onChange, isOpen = false, onClose }: Filt
     onChange({})
   }
 
-  const hasActiveFilters =
-    Boolean(filters.subject) ||
-    Boolean(filters.studentLevel) ||
-    Boolean(filters.mode) ||
-    Boolean(filters.location) ||
-    Boolean(filters.language) ||
-    filters.minRate !== undefined ||
-    filters.maxRate !== undefined
+  const hasActiveFilters = Object.entries(filters).some(([key, value]) => !['q', 'sort'].includes(key) && value !== undefined)
 
   // ---------------------------------------------------------------------------
   // Keyboard: close drawer on Escape
@@ -151,95 +152,69 @@ export function FilterPanel({ filters, onChange, isOpen = false, onClose }: Filt
   // ---------------------------------------------------------------------------
   const controls = (
     <div className="flex flex-col gap-5">
-      {/* Subject */}
-      <Field id="filter-subject" label="Subject">
-        {(fieldProps) => (
-          <Select
-            {...fieldProps}
-            value={filters.subject ?? ''}
-            onChange={handleSubjectChange}
-            aria-label="Filter by subject"
-          >
-            <option value="">All subjects</option>
-            {SUBJECT_OPTIONS.map(({ slug, label }) => (
-              <option key={slug} value={slug}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      {fixed.subject ? null : (
+        <Choice
+          id="filter-subject"
+          label="Subject"
+          any="All subjects"
+          value={filters.subject}
+          options={subjects.map((subject) => [subject.slug, subject.name] as const)}
+          onChange={(value) => update('subject', value)}
+        />
+      )}
+      <Choice
+        id="filter-level"
+        label="Student level"
+        any="All levels"
+        value={filters.studentLevel}
+        options={EDUCATION_LEVELS.map((level) => [level, level] as const)}
+        onChange={(value) => update('studentLevel', value as TutorFilters['studentLevel'])}
+      />
+      {fixed.mode ? null : (
+        <Choice
+          id="filter-mode"
+          label="Teaching mode"
+          any="Any mode"
+          value={filters.mode}
+          options={TEACHING_MODES.map((mode) => [mode, TEACHING_MODE_LABELS[mode]] as const)}
+          onChange={(value) => update('mode', value as TeachingMode | undefined)}
+        />
+      )}
+      {fixed.country ? null : (
+        <Choice
+          id="filter-country"
+          label="Country"
+          any="All countries"
+          value={filters.country}
+          options={places.map((place) => [place.slug, `${place.name} (${place.tutors})`] as const)}
+          // A city belongs to a country, so changing one clears the other.
+          onChange={(value) => onChange({ ...filters, country: value, city: undefined })}
+        />
+      )}
+      {country && country.cities.length > 0 && !fixed.city ? (
+        <Choice
+          id="filter-city"
+          label="City"
+          any="All cities"
+          value={filters.city}
+          options={country.cities.map((city) => [city.slug, `${city.name} (${city.tutors})`] as const)}
+          onChange={(value) => update('city', value)}
+        />
+      ) : null}
 
-      {/* Student level */}
-      <Field id="filter-level" label="Student Level">
-        {(fieldProps) => (
-          <Select
-            {...fieldProps}
-            value={filters.studentLevel ?? ''}
-            onChange={handleLevelChange}
-            aria-label="Filter by student level"
-          >
-            <option value="">All levels</option>
-            {EDUCATION_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {level}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-
-      {/* Teaching mode */}
-      <Field id="filter-mode" label="Teaching Mode">
-        {(fieldProps) => (
-          <Select
-            {...fieldProps}
-            value={filters.mode ?? ''}
-            onChange={handleModeChange}
-            aria-label="Filter by teaching mode"
-          >
-            <option value="">Any mode</option>
-            {TEACHING_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {TEACHING_MODE_LABELS[mode]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-
-      {/* Location */}
-      <Field id="filter-location" label="Location">
-        {(fieldProps) => (
-          <Input
-            {...fieldProps}
-            type="text"
-            value={filters.location ?? ''}
-            onChange={handleLocationChange}
-            placeholder="City or area"
-            aria-label="Filter by location"
-          />
-        )}
-      </Field>
-
-      {/* Teaching language */}
-      <Field
-        id="filter-language"
-        label="Language"
-        hint="Matches any language a tutor lists, ignoring capitalisation."
-      >
-        {(fieldProps) => (
-          <Input
-            {...fieldProps}
-            type="text"
-            value={filters.language ?? ''}
-            onChange={handleLanguageChange}
-            placeholder="e.g. English"
-            autoComplete="off"
-            aria-label="Filter by language"
-          />
-        )}
-      </Field>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="filter-language" className="text-sm font-medium text-ink-800">
+          Language
+        </label>
+        <Input
+          id="filter-language"
+          type="text"
+          value={filters.language ?? ''}
+          onChange={handleLanguageChange}
+          placeholder="Amharic"
+          autoComplete="off"
+        />
+      </div>
 
       {/* Hourly rate range */}
       <fieldset className="flex flex-col gap-1.5">
@@ -277,6 +252,50 @@ export function FilterPanel({ filters, onChange, isOpen = false, onClose }: Filt
         </div>
       </fieldset>
 
+      <Choice
+        id="filter-currency"
+        label="Currency"
+        any="Any currency"
+        value={filters.currency}
+        options={CURRENCIES.map((code) => [code, code] as const)}
+        onChange={(value) => update('currency', value)}
+      />
+      <Choice id="filter-day" label="Available on" any="Any day" value={filters.day} options={DAYS} onChange={(value) => update('day', value)} />
+      <Choice id="filter-time" label="Time of day" any="Any time" value={filters.time} options={TIMES} onChange={(value) => update('time', value)} />
+      <Choice
+        id="filter-experience"
+        label="Experience"
+        any="Any experience"
+        value={filters.minExperience ? String(filters.minExperience) : undefined}
+        options={[1, 3, 5, 10].map((years) => [String(years), years === 1 ? '1 year or more' : `${years} years or more`] as const)}
+        onChange={(value) => update('minExperience', value ? Number(value) : undefined)}
+      />
+      <Choice
+        id="filter-qualification"
+        label="Qualification"
+        any="Any qualification"
+        value={filters.qualification}
+        options={QUALIFICATIONS}
+        onChange={(value) => update('qualification', value)}
+      />
+      <Choice
+        id="filter-gender"
+        label="Tutor's gender"
+        any="No preference"
+        value={filters.gender}
+        options={[['FEMALE', 'Female'], ['MALE', 'Male']]}
+        onChange={(value) => update('gender', value)}
+      />
+      <label className="flex items-center gap-2.5 text-sm font-medium text-ink-800">
+        <input
+          type="checkbox"
+          checked={Boolean(filters.verified)}
+          onChange={(e) => update('verified', e.target.checked || undefined)}
+          className="h-5 w-5 accent-brand-600"
+        />
+        Verified tutors only
+      </label>
+
       {/* Clear all */}
       {hasActiveFilters && (
         <Button
@@ -300,7 +319,7 @@ export function FilterPanel({ filters, onChange, isOpen = false, onClose }: Filt
       aria-label="Filter tutors"
       className="hidden md:block w-64 shrink-0"
     >
-      <div className="sticky top-24 rounded-xl border border-ink-200 bg-white p-5 shadow-sm">
+      <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl border border-ink-200 bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-base font-semibold text-ink-900">Filters</h2>
         {controls}
       </div>
@@ -312,10 +331,11 @@ export function FilterPanel({ filters, onChange, isOpen = false, onClose }: Filt
   // ---------------------------------------------------------------------------
   const drawer = (
     <div
-      aria-hidden={!isOpen}
+      // Also keeps the closed drawer's controls out of the tab order.
+      inert={!isOpen}
       className={[
         'fixed inset-0 z-50 md:hidden',
-        isOpen ? 'pointer-events-auto' : 'pointer-events-none',
+        isOpen ? 'pointer-events-auto' : 'pointer-events-none invisible',
       ].join(' ')}
     >
       {/* Backdrop */}
@@ -365,7 +385,7 @@ export function FilterPanel({ filters, onChange, isOpen = false, onClose }: Filt
           </button>
         </div>
 
-        {controls}
+        {isOpen ? controls : null}
 
         {/* Done button at the bottom */}
         <div className="mt-6">

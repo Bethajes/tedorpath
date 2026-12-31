@@ -7,14 +7,31 @@
  */
 
 export const ADMIN_STATUSES = [
-  'NEW',
-  'CONTACTED',
+  'PENDING',
+  'REVIEWING',
+  'MATCHING',
+  'TUTOR_ASSIGNED',
+  'ACCEPTED',
   'IN_PROGRESS',
   'COMPLETED',
   'CANCELLED',
 ] as const
 
 export type AdminStatus = (typeof ADMIN_STATUSES)[number]
+
+/** TUTOR_ASSIGNED and ACCEPTED follow from an assignment and cannot be picked. */
+export const SETTABLE_STATUSES = ['PENDING', 'REVIEWING', 'MATCHING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const
+
+export const STATUS_LABELS: Record<AdminStatus, string> = {
+  PENDING: 'New',
+  REVIEWING: 'Reviewing',
+  MATCHING: 'Finding a tutor',
+  TUTOR_ASSIGNED: 'Waiting for tutor',
+  ACCEPTED: 'Tutor accepted',
+  IN_PROGRESS: 'In progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+}
 
 export const STATUS_FILTERS = ['all', ...ADMIN_STATUSES] as const
 export type StatusFilter = (typeof STATUS_FILTERS)[number]
@@ -60,6 +77,32 @@ export interface AdminRequestDetail extends AdminRequestListItem {
   additionalInfo: string | null
   adminNotes: string | null
   updatedAt: string
+  userId?: string | null
+  city?: string | null
+  country?: string | null
+  child?: { name: string; educationLevel: string; grade: string | null; learningNotes: string | null } | null
+  assignments?: {
+    id: string
+    status: string
+    message: string | null
+    declineReason: string | null
+    createdAt: string
+    tutorProfile: { id: string; displayName: string; slug: string | null; contactPhone: string | null }
+  }[]
+  events?: { id: string; fromStatus: AdminStatus | null; toStatus: AdminStatus; note: string | null; createdAt: string }[]
+  paymentIntents?: { id: string; amount: string; currency: string; status: string; createdAt: string }[]
+}
+
+export interface SuggestedTutor {
+  id: string
+  displayName: string
+  headline: string
+  city: string | null
+  country: string | null
+  hourlyRate: string | null
+  currency: string | null
+  activeAssignments: number
+  reasons: string[]
 }
 
 export interface AdminRequestList {
@@ -74,8 +117,11 @@ export interface AdminRequestList {
 
 export interface AdminStats {
   total: number
-  NEW: number
-  CONTACTED: number
+  PENDING: number
+  REVIEWING: number
+  MATCHING: number
+  TUTOR_ASSIGNED: number
+  ACCEPTED: number
   IN_PROGRESS: number
   COMPLETED: number
   CANCELLED: number
@@ -106,4 +152,6 @@ export interface ListParams {
 export interface AdminRequestUpdate {
   status?: AdminStatus
   adminNotes?: string | null
+  /** Shown to the client in their timeline. */
+  note?: string
 }

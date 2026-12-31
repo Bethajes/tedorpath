@@ -18,7 +18,7 @@ import type { Testimonial } from './testimonialData'
  * those styles depend on, plus the trust rules that no stylesheet can enforce.
  */
 
-function renderSection(testimonials?: readonly Testimonial[]) {
+function renderSection(testimonials: readonly Testimonial[] = DEMO_TESTIMONIALS) {
   return render(
     <MemoryRouter>
       <TestimonialsSection testimonials={testimonials} />
@@ -160,7 +160,7 @@ describe('splitIntoRows', () => {
   })
 
   it('gives both rows more than one card, so neither reads as a single quote', () => {
-    const [first, second] = splitIntoRows(TESTIMONIALS)
+    const [first, second] = splitIntoRows(DEMO_TESTIMONIALS)
 
     expect(first.length).toBeGreaterThan(1)
     expect(second.length).toBeGreaterThan(1)
@@ -175,7 +175,7 @@ describe('TestimonialRow — seamless loop', () => {
   it('renders the list twice, so translating by half the track wraps cleanly', () => {
     const { container } = render(
       <MemoryRouter>
-        <TestimonialRow testimonials={TESTIMONIALS} />
+        <TestimonialRow testimonials={DEMO_TESTIMONIALS} />
       </MemoryRouter>,
     )
 
@@ -183,14 +183,14 @@ describe('TestimonialRow — seamless loop', () => {
     expect(sets).toHaveLength(2)
 
     for (const set of sets) {
-      expect(set.querySelectorAll('li')).toHaveLength(TESTIMONIALS.length)
+      expect(set.querySelectorAll('li')).toHaveLength(DEMO_TESTIMONIALS.length)
     }
   })
 
   it('hides the duplicate copy from assistive technology', () => {
     const { container } = render(
       <MemoryRouter>
-        <TestimonialRow testimonials={TESTIMONIALS} />
+        <TestimonialRow testimonials={DEMO_TESTIMONIALS} />
       </MemoryRouter>,
     )
 
@@ -203,14 +203,14 @@ describe('TestimonialRow — seamless loop', () => {
   it('gives every card in both copies a distinct React key', () => {
     const { container } = render(
       <MemoryRouter>
-        <TestimonialRow testimonials={TESTIMONIALS} />
+        <TestimonialRow testimonials={DEMO_TESTIMONIALS} />
       </MemoryRouter>,
     )
 
     const figures = Array.from(container.querySelectorAll('li > figure'))
     // Two copies of the same testimonial are two elements, so a key collision
     // between them is a real defect rather than a duplicate in the data.
-    expect(figures).toHaveLength(TESTIMONIALS.length * 2)
+    expect(figures).toHaveLength(DEMO_TESTIMONIALS.length * 2)
   })
 
   it('renders nothing for an empty row instead of an empty animated band', () => {
@@ -233,7 +233,7 @@ describe('TestimonialsSection — demo content is never presentable as real', ()
     // The first three entries use ordinary given names, which is the whole
     // difficulty: a name is not a label. The flag is what the card trusts, and
     // the flag is what has to be set on every single one.
-    for (const entry of TESTIMONIALS) {
+    for (const entry of DEMO_TESTIMONIALS) {
       expect(entry.isDemo, `"${entry.id}" must be flagged as demo content`).toBe(true)
       expect(entry.isVerified, `"${entry.id}" must not claim verification`).toBe(false)
     }
@@ -434,5 +434,11 @@ describe('toTestimonial — the future API payload', () => {
       'Real learning. Real progress.',
     )
     expect(screen.getAllByText('Verified learner').length).toBeGreaterThan(0)
+  })
+})
+
+describe('what the site shows by default', () => {
+  it('never includes a demo testimonial', () => {
+    expect(TESTIMONIALS.filter((entry) => entry.isDemo)).toEqual([])
   })
 })

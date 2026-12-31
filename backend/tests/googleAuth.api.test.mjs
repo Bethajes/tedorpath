@@ -295,6 +295,34 @@ describe('GET /api/auth/google/callback', () => {
     assert.notEqual(firstCookie, secondCookie)
   })
 
+  it('removes a password set by someone who never proved they own the address', async () => {
+    const email = uniqueEmail('squatted')
+    createdEmails.push(email)
+    const credentials = { email, password: 'attacker-password' }
+
+    // An attacker registers the victim's address and waits.
+    const squatter = await api('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Squatter', ...credentials }),
+    })
+    const squatterCookie = sessionCookie(squatter)
+
+    // The real owner arrives through Google.
+    profile = googleProfile(sub('owner'), { email, name: 'Real Owner' })
+    const response = await completeFlow({ state: (await startFlow()).searchParams.get('state') })
+    assert.equal(response.status, 302)
+
+    const oldSession = await api('/api/auth/me', { headers: { cookie: squatterCookie } })
+    assert.equal(oldSession.status, 401, 'the earlier session must be revoked')
+    const login = await api('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    })
+    assert.equal(login.status, 401, 'the earlier password must stop working')
+  })
+
   it('links a Google sign-in to an account that already has a password', async () => {
     const email = uniqueEmail('existing')
     createdEmails.push(email)
@@ -306,6 +334,8 @@ describe('GET /api/auth/google/callback', () => {
     })
     assert.equal(registered.status, 201)
     const originalId = registered.body.data.user.id
+    // The owner has proved the address, so the password really is theirs.
+    await prisma.user.update({ where: { id: originalId }, data: { emailVerifiedAt: new Date() } })
 
     profile = googleProfile(sub('linking'), { email, name: 'Existing User' })
 
@@ -481,9 +511,7 @@ describe('GET /api/auth/google/callback', () => {
     assert.equal(anonymous.status, 401)
 
     const admin = await api('/api/admin/stats')
-    if (process.env.ADMIN_API_TOKEN) {
-      assert.equal(admin.status, 401, 'a Google sign-in must not open the admin API')
-    }
+    assert.equal(admin.status, 401, 'a Google sign-in must not open the admin API')
   })
 })
 

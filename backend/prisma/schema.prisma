@@ -15,11 +15,14 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Lifecycle of a submitted request. Managed manually by the team for now;
-/// there is no admin UI yet.
+/// Lifecycle of a submitted request. Legal moves between these are defined in
+/// src/modules/requests/workflow.js, not here.
 enum TutorRequestStatus {
-  NEW
-  CONTACTED
+  PENDING
+  REVIEWING
+  MATCHING
+  TUTOR_ASSIGNED
+  ACCEPTED
   IN_PROGRESS
   COMPLETED
   CANCELLED
@@ -55,9 +58,7 @@ enum TeachingMode {
 ///
 /// `CLIENT` is the only role public registration can produce. `TUTOR` and
 /// `ADMIN` are only ever set server-side; nothing a visitor submits is allowed
-/// to choose a role. Note that the admin dashboard is still protected by its
-/// own shared token (src/middleware/adminAuth.js) and does not use this enum
-/// yet.
+/// to choose a role. `ADMIN` is what opens /api/admin.
 enum UserRole {
   CLIENT
   TUTOR
@@ -76,6 +77,19 @@ enum AuthProvider {
   TELEGRAM
 }
 
+/// Who the account holder says they are. Descriptive only: it shapes the
+/// dashboard and never grants permission, which is why it may be self-chosen.
+enum AccountType {
+  STUDENT
+  PARENT
+  TUTOR
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 model User {
   id String @id @default(uuid()) @db.Uuid
 
@@ -86,6 +100,18 @@ model User {
   image    String? @db.VarChar(2048)
   phone    String? @unique @db.VarChar(20)
   role     UserRole @default(CLIENT)
+
+  accountType AccountType @default(STUDENT)
+  /// A SUSPENDED user has no valid session, whatever cookie they hold.
+  status      UserStatus  @default(ACTIVE)
+
+  /// ISO 3166-1 alpha-2, so a new country never needs a migration.
+  countryCode String? @db.Char(2)
+  city        String? @db.VarChar(120)
+  /// IANA name, e.g. Africa/Addis_Ababa.
+  timezone    String? @db.VarChar(64)
+  /// Optional email only; security messages are always sent.
+  emailNotifications Boolean @default(true)
 
   // A timestamp rather than a boolean, so "when was it verified" is auditable.
   // Email verification and phone OTP are not implemented yet, so these stay
@@ -100,7 +126,12 @@ model User {
   sessions       Session[]
   tutorRequests  TutorRequest[]
   tutorProfile   TutorProfile?
+  children       ChildProfile[]
+  notifications  Notification[]
+  authTokens     AuthToken[]
 
+  @@index([role])
+  @@index([createdAt])
   @@map("users")
 }
 
@@ -210,8 +241,23 @@ model TutorRequest {
   budget          String?
   additionalInfo  String?
 
-  status     TutorRequestStatus @default(NEW)
+  // Which of a parent's children this is for.
+  childId String?       @db.Uuid
+  child   ChildProfile? @relation(fields: [childId], references: [id], onDelete: SetNull)
+
+  countryCode String? @db.Char(2)
+  city        String? @db.VarChar(120)
+
+  status     TutorRequestStatus @default(PENDING)
   adminNotes String?
+
+  /// Soft delete. Assignments and payments point here, so rows are never removed.
+  deletedAt DateTime?
+
+  assignments    TutorAssignment[]
+  events         RequestEvent[]
+  paymentIntents PaymentIntent[]
+  ledgerEntries  LedgerEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -219,6 +265,7 @@ model TutorRequest {
   @@index([status])
   @@index([createdAt])
   @@index([userId])
+  @@index([tutorProfileId])
   @@map("tutor_requests")
 }
 
@@ -228,7 +275,7 @@ model Subject {
   name        String   @unique @db.VarChar(100)
   slug        String   @unique @db.VarChar(100)
   category    String   @db.VarChar(60)
-  description String?  @db.VarChar(300)
+  description String?  @db.VarChar(1000)
   active      Boolean  @default(true)
 
   createdAt DateTime @default(now())
@@ -272,14 +319,50 @@ model TutorProfile {
   verificationChecklist Json?
   verifiedAt           DateTime?
 
+  /// Public URL segment. Assigned on first submission and stable afterwards.
+  slug        String? @unique @db.VarChar(140)
+  countryCode String? @db.Char(2)
+  city        String? @db.VarChar(120)
+  citySlug    String? @db.VarChar(140)
+  /// ISO 4217 currency of hourlyRate. Null on rows older than this column: the
+  /// currency was never recorded, so it is asked for rather than guessed.
+  currency    String? @db.Char(3)
+  experienceYears    Int?
+  qualificationLevel QualificationLevel?
+  gender             TutorGender?
+  /// MON..SUN and MORNING / AFTERNOON / EVENING.
+  availableDays  String[] @default([])
+  availableTimes String[] @default([])
+  institution  String? @db.VarChar(160)
+  fieldOfStudy String? @db.VarChar(160)
+
+  // Private: visible to the tutor and to administrators, never in public DTOs.
+  department         String? @db.VarChar(160)
+  contactPhone       String? @db.VarChar(20)
+  grade8Result       String? @db.VarChar(60)
+  grade12Result      String? @db.VarChar(60)
+  entranceExamResult String? @db.VarChar(60)
+
+  submittedAt DateTime?
+  approvedAt  DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  subjects      TutorProfileSubject[]
-  tutorRequests TutorRequest[]
+  subjects       TutorProfileSubject[]
+  tutorRequests  TutorRequest[]
+  documents      TutorDocument[]
+  assignments    TutorAssignment[]
+  ledgerEntries  LedgerEntry[]
+  payoutRequests PayoutRequest[]
 
-  @@index([profileStatus])
+  @@index([profileStatus, updatedAt])
+  @@index([profileStatus, countryCode, citySlug])
+  @@index([profileStatus, currency, hourlyRate])
   @@index([createdAt])
+  @@index([studentLevels], type: Gin)
+  @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin, map: "tutor_profiles_displayName_trgm_idx")
+  @@index([headline(ops: raw("gin_trgm_ops"))], type: Gin, map: "tutor_profiles_headline_trgm_idx")
   @@map("tutor_profiles")
 }
 
@@ -291,5 +374,335 @@ model TutorProfileSubject {
   subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
   @@id([tutorProfileId, subjectId])
+  @@index([subjectId])
   @@map("tutor_profile_subjects")
+}
+
+enum QualificationLevel {
+  HIGH_SCHOOL
+  DIPLOMA
+  BACHELOR
+  MASTER
+  DOCTORATE
+}
+
+/// Optional and self-declared. Families arranging lessons at home ask for it.
+enum TutorGender {
+  FEMALE
+  MALE
+}
+
+enum DocumentKind {
+  ACADEMIC_RECORD
+  TRANSCRIPT
+  CERTIFICATE
+  IDENTIFICATION
+  OTHER
+}
+
+enum DocumentStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+/// A private supporting document. The bytes live outside the web root and are
+/// only ever streamed through an authorised endpoint.
+model TutorDocument {
+  id             String         @id @default(uuid()) @db.Uuid
+  tutorProfileId String         @db.Uuid
+  tutorProfile   TutorProfile   @relation(fields: [tutorProfileId], references: [id], onDelete: Cascade)
+  kind           DocumentKind
+  status         DocumentStatus @default(PENDING)
+  originalName   String         @db.VarChar(200)
+  storageKey     String         @unique @db.VarChar(120)
+  mimeType       String         @db.VarChar(80)
+  sizeBytes      Int
+  reviewNote     String?        @db.VarChar(500)
+  reviewedById   String?        @db.Uuid
+  reviewedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([tutorProfileId])
+  @@map("tutor_documents")
+}
+
+/// A child a parent requests tutoring for. No surname, school or birth date is
+/// collected because matching does not need them.
+model ChildProfile {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String    @db.VarChar(80)
+  educationLevel String    @db.VarChar(60)
+  grade          String?   @db.VarChar(40)
+  learningNotes  String?   @db.VarChar(1000)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  tutorRequests  TutorRequest[]
+
+  @@index([userId])
+  @@map("child_profiles")
+}
+
+enum AssignmentStatus {
+  OFFERED
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  DECLINED
+  WITHDRAWN
+}
+
+/// One tutor being put forward for one request. A declined offer stays as
+/// history and a new row is created for the next tutor.
+model TutorAssignment {
+  id             String           @id @default(uuid()) @db.Uuid
+  requestId      String           @db.Uuid
+  request        TutorRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  tutorProfileId String           @db.Uuid
+  tutorProfile   TutorProfile     @relation(fields: [tutorProfileId], references: [id], onDelete: Restrict)
+  status         AssignmentStatus @default(OFFERED)
+  /// Equals requestId while live, null once finished. The unique index is what
+  /// makes "one live tutor per request" true under concurrent admins.
+  activeRequestId String?   @unique @db.Uuid
+  message         String?   @db.VarChar(1000)
+  declineReason   String?   @db.VarChar(500)
+  assignedById    String?   @db.Uuid
+  respondedAt     DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([requestId])
+  @@index([tutorProfileId, status])
+  @@map("tutor_assignments")
+}
+
+/// Client-visible history of a request.
+model RequestEvent {
+  id         String              @id @default(uuid()) @db.Uuid
+  requestId  String              @db.Uuid
+  request    TutorRequest        @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStatus TutorRequestStatus?
+  toStatus   TutorRequestStatus
+  note       String?             @db.VarChar(500)
+  actorId    String?             @db.Uuid
+  createdAt  DateTime            @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("request_events")
+}
+
+enum AuthTokenPurpose {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+/// Single-use emailed token. Only the SHA-256 digest is stored.
+model AuthToken {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   AuthTokenPurpose
+  tokenHash String           @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(60)
+  title     String    @db.VarChar(160)
+  body      String    @db.VarChar(500)
+  link      String?   @db.VarChar(300)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+/// Append-only record of sensitive actions; a trigger refuses UPDATE and DELETE.
+/// actorId is not a foreign key so the trail outlives the account.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actorEmail String?  @db.VarChar(320)
+  action     String   @db.VarChar(80)
+  entityType String   @db.VarChar(60)
+  entityId   String?  @db.VarChar(64)
+  metadata   Json?
+  ip         String?  @db.VarChar(64)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+/// CLIENT_PAYMENT and TUTOR_COMMISSION are cash in; TUTOR_PAYOUT, REFUND and
+/// EXPENSE are cash out; TUTOR_EARNING is money owed to a tutor, not cash.
+enum LedgerType {
+  CLIENT_PAYMENT
+  TUTOR_COMMISSION
+  TUTOR_EARNING
+  TUTOR_PAYOUT
+  REFUND
+  EXPENSE
+}
+
+/// Append-only money ledger. Mistakes are corrected with a reversal row, whose
+/// amount is negative; a trigger refuses UPDATE and DELETE.
+model LedgerEntry {
+  id             String        @id @default(uuid()) @db.Uuid
+  type           LedgerType
+  amount         Decimal       @db.Decimal(14, 2)
+  currency       String        @db.Char(3)
+  occurredAt     DateTime      @default(now())
+  method         String?       @db.VarChar(60)
+  externalRef    String?       @db.VarChar(120)
+  note           String?       @db.VarChar(500)
+  requestId      String?       @db.Uuid
+  request        TutorRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  tutorProfileId String?       @db.Uuid
+  tutorProfile   TutorProfile? @relation(fields: [tutorProfileId], references: [id], onDelete: Restrict)
+  reversalOfId   String?       @unique @db.Uuid
+  reversalOf     LedgerEntry?  @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy     LedgerEntry?  @relation("Reversal")
+  createdById    String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+
+  @@index([occurredAt])
+  @@index([type, currency])
+  @@index([tutorProfileId])
+  @@index([requestId])
+  @@map("ledger_entries")
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+/// A tutor asking to withdraw what they are owed.
+model PayoutRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  tutorProfileId String       @db.Uuid
+  tutorProfile   TutorProfile @relation(fields: [tutorProfileId], references: [id], onDelete: Restrict)
+  amount         Decimal      @db.Decimal(14, 2)
+  currency       String       @db.Char(3)
+  status         PayoutStatus @default(PENDING)
+  note           String?      @db.VarChar(500)
+  decisionNote   String?      @db.VarChar(500)
+  decidedById    String?      @db.Uuid
+  decidedAt      DateTime?
+  ledgerEntryId  String?      @unique @db.Uuid
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status])
+  @@index([tutorProfileId])
+  @@map("payout_requests")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+/// An online payment asked of a client. Only a server-side check with the
+/// provider can move one to SUCCEEDED.
+model PaymentIntent {
+  id            String        @id @default(uuid()) @db.Uuid
+  requestId     String        @db.Uuid
+  request       TutorRequest  @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  provider      String        @db.VarChar(30)
+  txRef         String        @unique @db.VarChar(80)
+  amount        Decimal       @db.Decimal(14, 2)
+  currency      String        @db.Char(3)
+  status        PaymentStatus @default(PENDING)
+  /// Kept so a client who closes the payment page can return to the same one.
+  checkoutUrl   String?       @db.VarChar(600)
+  ledgerEntryId String?       @unique @db.Uuid
+  createdById   String?       @db.Uuid
+  verifiedAt    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([requestId])
+  @@map("payment_intents")
+}
+
+model ContactMessage {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @db.VarChar(80)
+  email     String    @db.VarChar(320)
+  phone     String?   @db.VarChar(20)
+  topic     String    @db.VarChar(60)
+  message   String    @db.VarChar(2000)
+  handledAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([handledAt, createdAt])
+  @@map("contact_messages")
+}
+
+model Faq {
+  id        String   @id @default(uuid()) @db.Uuid
+  category  String   @db.VarChar(60)
+  question  String   @db.VarChar(300)
+  answer    String   @db.VarChar(3000)
+  sortOrder Int      @default(0)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, category, sortOrder])
+  @@map("faqs")
+}
+
+model Article {
+  id              String    @id @default(uuid()) @db.Uuid
+  slug            String    @unique @db.VarChar(140)
+  title           String    @db.VarChar(160)
+  excerpt         String    @db.VarChar(300)
+  body            String    @db.VarChar(30000)
+  metaTitle       String?   @db.VarChar(70)
+  metaDescription String?   @db.VarChar(170)
+  /// Null means draft.
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([publishedAt])
+  @@map("articles")
+}
+
+/// Editable title, description and copy for one public path, e.g. "/" or
+/// "/subjects/physics" or "/tutors/kenya".
+model PageContent {
+  id              String   @id @default(uuid()) @db.Uuid
+  path            String   @unique @db.VarChar(200)
+  metaTitle       String?  @db.VarChar(70)
+  metaDescription String?  @db.VarChar(170)
+  heading         String?  @db.VarChar(160)
+  body            String?  @db.VarChar(8000)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("page_contents")
 }

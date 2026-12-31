@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
 import { createApp } from '../src/app.js'
+import { signedInAdmin } from './helpers/session.mjs'
 import { closePrisma, prisma } from '../src/lib/prisma.js'
 
 /**
@@ -14,8 +15,8 @@ import { closePrisma, prisma } from '../src/lib/prisma.js'
  * Run with: npm test   (or: node --test tests/)
  */
 
-const TOKEN = process.env.ADMIN_API_TOKEN ?? ''
-const auth = { Authorization: `Bearer ${TOKEN}` }
+/** Filled in `before` with an administrator's session cookie. */
+const auth = {}
 
 let server
 let baseUrl
@@ -26,9 +27,7 @@ const createdProfileIds = []
 const createdUserIds = []
 
 before(async () => {
-  if (!TOKEN) {
-    throw new Error('ADMIN_API_TOKEN must be set to run the admin tests')
-  }
+  auth.cookie = (await signedInAdmin()).cookie
   server = createApp().listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}`
@@ -135,15 +134,15 @@ describe('security boundary', () => {
 
     // The record must be untouched.
     const still = await prisma.tutorRequest.findUnique({ where: { id } })
-    assert.equal(still.status, 'NEW')
+    assert.equal(still.status, 'PENDING')
   })
 
-  it('accepts the token via X-Admin-Token header', async () => {
+  it('no longer accepts a shared token', async () => {
     const { status } = await api('/api/admin/stats', {
       noAuth: true,
-      headers: { 'X-Admin-Token': TOKEN },
+      headers: { 'X-Admin-Token': 'dev-token-for-tests' },
     })
-    assert.equal(status, 200)
+    assert.equal(status, 401)
   })
 
   it('never leaks admin notes through the public API', async () => {
@@ -265,11 +264,11 @@ describe('the tutor a client chose (Requirement 13.1)', () => {
 
     await api(`/api/admin/tutor-requests/${requestId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status: 'CONTACTED' }),
+      body: JSON.stringify({ status: 'REVIEWING' }),
     })
 
     const { body } = await api(`/api/admin/tutor-requests/${requestId}`)
-    assert.equal(body.data.status, 'CONTACTED')
+    assert.equal(body.data.status, 'REVIEWING')
     assert.equal(body.data.tutor.displayName, 'Grace Hopper')
   })
 })
@@ -282,7 +281,7 @@ describe('GET /api/admin/stats', () => {
     const b = await seedRequest({ fullName: 'Stats Two' })
     await api(`/api/admin/tutor-requests/${a}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status: 'CONTACTED' }),
+      body: JSON.stringify({ status: 'REVIEWING' }),
     })
     await api(`/api/admin/tutor-requests/${b}`, {
       method: 'PATCH',
@@ -292,11 +291,11 @@ describe('GET /api/admin/stats', () => {
     const after = (await api('/api/admin/stats')).body.data
 
     assert.equal(after.total, before.total + 2)
-    assert.equal(after.CONTACTED, before.CONTACTED + 1)
+    assert.equal(after.REVIEWING, before.REVIEWING + 1)
     assert.equal(after.COMPLETED, before.COMPLETED + 1)
-    assert.equal(after.NEW, before.NEW)
+    assert.equal(after.PENDING, before.PENDING)
 
-    for (const key of ['total', 'NEW', 'CONTACTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+    for (const key of ['total', 'PENDING', 'REVIEWING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
       assert.equal(typeof after[key], 'number', `${key} should be numeric`)
     }
   })
@@ -478,7 +477,7 @@ describe('GET /api/admin/tutor-requests/:id', () => {
     assert.equal(body.data.telegramUsername, '@abel')
     assert.equal(body.data.description, 'I need help with calculus for my exam.')
     assert.equal(body.data.adminNotes, 'Called on Tuesday.')
-    assert.equal(body.data.status, 'NEW')
+    assert.equal(body.data.status, 'PENDING')
     assert.ok(body.data.createdAt)
     assert.ok(body.data.updatedAt)
   })
@@ -501,8 +500,8 @@ describe('PATCH /api/admin/tutor-requests/:id', () => {
     const id = await seedRequest({ fullName: 'Workflow Person' })
 
     for (const [from, to] of [
-      ['NEW', 'CONTACTED'],
-      ['CONTACTED', 'IN_PROGRESS'],
+      ['PENDING', 'REVIEWING'],
+      ['REVIEWING', 'IN_PROGRESS'],
       ['IN_PROGRESS', 'COMPLETED'],
     ]) {
       const current = (await api(`/api/admin/tutor-requests/${id}`)).body.data
@@ -517,9 +516,9 @@ describe('PATCH /api/admin/tutor-requests/:id', () => {
     }
   })
 
-  it('supports CANCELLED and reverting to NEW', async () => {
+  it('supports CANCELLED and reopening for review', async () => {
     const id = await seedRequest()
-    for (const status of ['CANCELLED', 'NEW']) {
+    for (const status of ['CANCELLED', 'REVIEWING']) {
       const { status: code, body } = await api(`/api/admin/tutor-requests/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
@@ -539,7 +538,7 @@ describe('PATCH /api/admin/tutor-requests/:id', () => {
     assert.equal(body.error.code, 'VALIDATION_ERROR')
 
     const unchanged = (await api(`/api/admin/tutor-requests/${id}`)).body.data
-    assert.equal(unchanged.status, 'NEW')
+    assert.equal(unchanged.status, 'PENDING')
   })
 
   it('adds, updates and clears admin notes', async () => {
@@ -601,13 +600,13 @@ describe('PATCH /api/admin/tutor-requests/:id', () => {
     // Even combined with an allowed field, unknown keys must be refused.
     const mixed = await api(`/api/admin/tutor-requests/${id}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status: 'CONTACTED', fullName: 'Hacked' }),
+      body: JSON.stringify({ status: 'REVIEWING', fullName: 'Hacked' }),
     })
     assert.equal(mixed.status, 400)
 
     const record = (await api(`/api/admin/tutor-requests/${id}`)).body.data
     assert.equal(record.fullName, 'Immutable Person')
-    assert.equal(record.status, 'NEW')
+    assert.equal(record.status, 'PENDING')
   })
 
   it('rejects an empty patch body', async () => {
@@ -622,7 +621,7 @@ describe('PATCH /api/admin/tutor-requests/:id', () => {
   it('returns 404 when patching an unknown id', async () => {
     const { status, body } = await api(`/api/admin/tutor-requests/${crypto.randomUUID()}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status: 'CONTACTED' }),
+      body: JSON.stringify({ status: 'REVIEWING' }),
     })
     assert.equal(status, 404)
     assert.equal(body.error.code, 'NOT_FOUND')
@@ -640,10 +639,9 @@ describe('DELETE /api/admin/tutor-requests/:id', () => {
     const after = await api(`/api/admin/tutor-requests/${id}`)
     assert.equal(after.status, 404)
 
-    const gone = await prisma.tutorRequest.findUnique({ where: { id } })
-    assert.equal(gone, null)
-
-    createdIds = createdIds.filter((created) => created !== id)
+    // Hidden everywhere, but kept: payments and assignments may refer to it.
+    const kept = await prisma.tutorRequest.findUnique({ where: { id } })
+    assert.ok(kept.deletedAt)
   })
 
   it('404s when deleting twice', async () => {

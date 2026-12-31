@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
+import { TUTOR_FIELDS, TUTOR_FIELD_ARBITRARIES } from '@/test/tutorFields'
+
 import type { TutorCardDTO } from '../tutors.types'
 
 import { TutorCard } from './TutorCard'
@@ -41,18 +43,21 @@ function renderCard(tutor: TutorCardDTO) {
  * "contains the display name" assertion fail for reasons that have nothing to
  * do with the component.
  */
+// Digits are left out: a random "0/5" typed by the generator is not a rating
+// invented by the card, which is what the test below looks for.
+const written = (minLength: number, maxLength: number) =>
+  fc.string({ minLength, maxLength }).map((value) => value.replace(/\d/g, 'x'))
+
 const tutorArbitrary: fc.Arbitrary<TutorCardDTO> = fc.record({
   id: fc.uuid(),
-  displayName: fc
-    .string({ minLength: 1, maxLength: 40 })
+  displayName: written(1, 40)
     .filter((value) => value.trim().length > 0),
-  headline: fc
-    .string({ minLength: 1, maxLength: 80 })
+  headline: written(1, 80)
     .filter((value) => value.trim().length > 0),
-  bio: fc.option(fc.string({ maxLength: 200 }), { nil: null }),
+  bio: fc.option(written(0, 200), { nil: null }),
   profilePhotoUrl: fc.option(fc.webUrl(), { nil: null }),
   teachingMode: fc.constantFrom('ONLINE', 'IN_PERSON', 'BOTH'),
-  location: fc.option(fc.string({ minLength: 1, maxLength: 40 }), { nil: null }),
+  location: fc.option(written(1, 40), { nil: null }),
   hourlyRate: fc.option(
     fc.integer({ min: 0, max: 500 }).map((value) => value / 100),
     { nil: null },
@@ -60,15 +65,16 @@ const tutorArbitrary: fc.Arbitrary<TutorCardDTO> = fc.record({
   studentLevels: fc.array(fc.constantFrom('High School', 'University'), { minLength: 1 }),
   // Tutor-authored free text, so the generator includes multi-language and
   // empty cases — the card has to cope with both (Requirement 30.6).
+  ...TUTOR_FIELD_ARBITRARIES,
   languages: fc.array(
-    fc.string({ minLength: 2, maxLength: 18 }).filter((value) => value.trim().length > 0),
+    written(2, 18).filter((value) => value.trim().length > 0),
     { maxLength: 4 },
   ),
   createdAt: fc.constant(new Date('2024-01-01T00:00:00.000Z').toISOString()),
   subjects: fc.array(
     fc.record({
       id: fc.uuid(),
-      name: fc.string({ minLength: 1, maxLength: 30 }).filter((value) => value.trim().length > 0),
+      name: written(1, 30).filter((value) => value.trim().length > 0),
       slug: fc.stringMatching(/^[a-z0-9-]{1,30}$/),
     }),
     { minLength: 1, maxLength: 4 },
@@ -117,7 +123,7 @@ describe('Property 9: TutorCard renders all required public fields', () => {
 
         // A "View Profile" link pointing at this tutor.
         const link = card.getByRole('link', { name: /view profile/i })
-        expect(link).toHaveAttribute('href', `/tutors/${tutor.id}`)
+        expect(link).toHaveAttribute('href', `/tutors/${tutor.slug}`)
       }),
       { numRuns: 100 },
     )
@@ -149,6 +155,7 @@ describe('TutorCard (Requirement 9.2 — placeholder avatar)', () => {
       location: null,
       hourlyRate: null,
       studentLevels: ['University'],
+      ...TUTOR_FIELDS,
       languages: [],
       createdAt: '2024-01-01T00:00:00.000Z',
       subjects: [{ id: 's1', name: 'Mathematics', slug: 'mathematics' }],
@@ -175,6 +182,7 @@ describe('TutorCard (Requirement 9.2 — placeholder avatar)', () => {
       location: null,
       hourlyRate: null,
       studentLevels: ['University'],
+      ...TUTOR_FIELDS,
       languages: [],
       createdAt: '2024-01-01T00:00:00.000Z',
       subjects: [{ id: 's1', name: 'Mathematics', slug: 'mathematics' }],
@@ -204,6 +212,7 @@ describe('TutorCard (Requirement 9.1 — conditional fields)', () => {
     location: null,
     hourlyRate: null,
     studentLevels: ['University'],
+    ...TUTOR_FIELDS,
     languages: [],
     createdAt: '2024-01-01T00:00:00.000Z',
     subjects: [{ id: 's1', name: 'Mathematics', slug: 'mathematics' }],
@@ -291,6 +300,7 @@ describe('TutorCard — the grid variant carries the same information', () => {
       location: 'Addis Ababa',
       hourlyRate: 25,
       studentLevels: ['High School'],
+      ...TUTOR_FIELDS,
       languages: ['English', 'Amharic'],
       subjects: [
         { id: 's1', name: 'Mathematics', slug: 'mathematics' },
@@ -321,7 +331,7 @@ describe('TutorCard — the grid variant carries the same information', () => {
 
     expect(grid.getByRole('link', { name: /view profile/i })).toHaveAttribute(
       'href',
-      `/tutors/${tutor.id}`,
+      `/tutors/${tutor.slug}`,
     )
   })
 
@@ -340,6 +350,7 @@ describe('TutorCard — the grid variant carries the same information', () => {
       location: 'Remote',
       hourlyRate: 40,
       studentLevels: ['University'],
+      ...TUTOR_FIELDS,
       languages: ['English'],
       createdAt: '2024-03-01T00:00:00.000Z',
       subjects: [{ id: 's1', name: 'Programming', slug: 'programming' }],
@@ -379,6 +390,7 @@ describe('TutorCard — the grid variant carries the same information', () => {
       location: null,
       hourlyRate: null,
       studentLevels: ['University'],
+      ...TUTOR_FIELDS,
       languages: ['English'],
       createdAt: 'not-a-date',
       subjects: [],
@@ -399,6 +411,7 @@ describe('TutorCard — the grid variant carries the same information', () => {
       location: null,
       hourlyRate: null,
       studentLevels: ['University'],
+      ...TUTOR_FIELDS,
       languages: ['English'],
       createdAt: '2024-03-01T00:00:00.000Z',
       subjects: [],

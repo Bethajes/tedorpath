@@ -1,5 +1,50 @@
+import { countrySlug, toPlaceSlug } from '../../lib/countries.js'
+import { notifyAdmins, notifyUser } from '../../lib/notify.js'
 import { prisma } from '../../lib/prisma.js'
+import { assignSlug } from './slug.js'
 import { validateProfileCompleteness } from './validation.js'
+
+/** Columns a tutor may write. Anything not listed here cannot be written. */
+const WRITABLE = [
+  'displayName', 'headline', 'bio', 'location', 'profilePhotoUrl', 'teachingMode', 'studentLevels',
+  'languages', 'availability', 'hourlyRate', 'experience', 'education', 'countryCode', 'city', 'currency',
+  'experienceYears', 'qualificationLevel', 'gender', 'availableDays', 'availableTimes', 'institution',
+  'fieldOfStudy', 'department', 'contactPhone', 'grade8Result', 'grade12Result', 'entranceExamResult',
+]
+
+/** What an administrator checked when they marked a tutor as verified. */
+const VERIFIED_CLAIMS = [
+  'displayName', 'education', 'qualificationLevel', 'institution', 'fieldOfStudy', 'department',
+  'grade8Result', 'grade12Result', 'entranceExamResult',
+]
+
+function toColumns(data) {
+  const columns = Object.fromEntries(
+    WRITABLE.filter((key) => data[key] !== undefined).map((key) => [key, data[key]]),
+  )
+  if (data.city !== undefined) columns.citySlug = data.city ? toPlaceSlug(data.city) || null : null
+  return columns
+}
+
+const WITH_SUBJECTS = { subjects: { include: { subject: true } } }
+
+/** The owner's own view. Internal admin notes and the checklist stay out. */
+function toOwnProfile(profile) {
+  return {
+    id: profile.id,
+    slug: profile.slug,
+    ...Object.fromEntries(WRITABLE.map((key) => [key, profile[key]])),
+    countrySlug: countrySlug(profile.countryCode),
+    profileStatus: profile.profileStatus,
+    verificationStatus: profile.verificationStatus,
+    applicationReference: profile.applicationReference,
+    rejectionReason: profile.rejectionReason,
+    adminMessage: profile.adminMessage,
+    createdAt: profile.createdAt,
+    updatedAt: profile.updatedAt,
+    subjects: profile.subjects.map((ps) => ps.subject),
+  }
+}
 
 /**
  * TutorProfile service layer.
@@ -34,75 +79,24 @@ export async function createTutorProfile(userId, data) {
       }
     }
 
-    // Prepare data for creation
-    const profileData = {
-      userId,
-      displayName: data.displayName,
-      headline: data.headline,
-      bio: data.bio,
-      location: data.location,
-      profilePhotoUrl: data.profilePhotoUrl,
-      // Default to ONLINE so the NOT NULL DB column is always satisfied.
-      // The real value is collected in step 4 and updated via PATCH.
-      teachingMode: data.teachingMode || 'ONLINE',
-      studentLevels: data.studentLevels || [],
-      languages: data.languages || ['English'],
-      availability: data.availability,
-      hourlyRate: data.hourlyRate,
-      experience: data.experience,
-      education: data.education,
-      // Always start as DRAFT per requirements 2.3, 2.4, 6.1
-      profileStatus: 'DRAFT',
-      verificationStatus: 'UNVERIFIED',
-    }
-
-    // Create the profile with subjects if provided
-    const createData = {
-      ...profileData,
-    }
-
-    if (data.subjectIds && data.subjectIds.length > 0) {
-      createData.subjects = {
-        create: data.subjectIds.map((subjectId) => ({
-          subject: { connect: { id: subjectId } },
-        })),
-      }
-    }
-
     const profile = await prisma.tutorProfile.create({
-      data: createData,
-      include: {
-        subjects: {
-          include: {
-            subject: true,
-          },
-        },
+      data: {
+        // Placeholder until the teaching step of the wizard is saved.
+        teachingMode: 'ONLINE',
+        studentLevels: [],
+        ...toColumns(data),
+        userId,
+        // Status is never taken from the request.
+        profileStatus: 'DRAFT',
+        verificationStatus: 'UNVERIFIED',
+        ...(data.subjectIds?.length && {
+          subjects: { create: data.subjectIds.map((id) => ({ subject: { connect: { id } } })) },
+        }),
       },
+      include: WITH_SUBJECTS,
     })
 
-    return {
-      success: true,
-      data: {
-        id: profile.id,
-        displayName: profile.displayName,
-        headline: profile.headline,
-        bio: profile.bio,
-        location: profile.location,
-        profilePhotoUrl: profile.profilePhotoUrl,
-        teachingMode: profile.teachingMode,
-        studentLevels: profile.studentLevels,
-        languages: profile.languages,
-        availability: profile.availability,
-        hourlyRate: profile.hourlyRate,
-        experience: profile.experience,
-        education: profile.education,
-        profileStatus: profile.profileStatus,
-        verificationStatus: profile.verificationStatus,
-        createdAt: profile.createdAt,
-        updatedAt: profile.updatedAt,
-        subjects: profile.subjects.map((ps) => ps.subject),
-      },
-    }
+    return { success: true, data: toOwnProfile(profile) }
   } catch (error) {
     console.error('Error creating tutor profile:', error)
     return {
@@ -159,82 +153,44 @@ export async function updateTutorProfile(userId, data) {
       }
     }
 
-    // Build update data. Fields are listed explicitly so that neither the
-    // client-supplied `userId` nor any unrecognised key can reach the update.
-    const updateData = {
-      displayName: data.displayName,
-      headline: data.headline,
-      bio: data.bio,
-      location: data.location,
-      profilePhotoUrl: data.profilePhotoUrl,
-      teachingMode: data.teachingMode,
-      studentLevels: data.studentLevels,
-      languages: data.languages,
-      availability: data.availability,
-      hourlyRate: data.hourlyRate,
-      experience: data.experience,
-      education: data.education,
+    const updateData = toColumns(data)
+
+    // The badge vouches for what was checked. Changing one of those facts puts
+    // the profile back to unverified until someone checks the new claim.
+    const claimChanged = VERIFIED_CLAIMS.some(
+      (key) => key in updateData && (updateData[key] ?? null) !== (profile[key] ?? null),
+    )
+    const losesBadge = profile.verificationStatus === 'VERIFIED' && claimChanged
+    if (losesBadge) {
+      updateData.verificationStatus = 'UNVERIFIED'
+      updateData.verifiedAt = null
     }
 
-    // Remove undefined fields (partial update)
-    Object.keys(updateData).forEach((key) => {
-      if (updateData[key] === undefined) {
-        delete updateData[key]
-      }
-    })
-
-    // Handle subjects if provided
+    // Removed and re-created inside the same statement, so a bad subject id
+    // cannot leave the tutor with no subjects at all.
     if (data.subjectIds !== undefined) {
-      // First, disconnect all existing subjects
-      await prisma.tutorProfileSubject.deleteMany({
-        where: { tutorProfileId: profile.id },
-      })
-
-      // Then connect new subjects if any
-      if (data.subjectIds.length > 0) {
-        updateData.subjects = {
-          create: data.subjectIds.map((subjectId) => ({
-            subject: { connect: { id: subjectId } },
-          })),
-        }
+      updateData.subjects = {
+        deleteMany: {},
+        create: [...new Set(data.subjectIds)].map((id) => ({ subject: { connect: { id } } })),
       }
     }
 
     const updatedProfile = await prisma.tutorProfile.update({
       where: { userId },
       data: updateData,
-      include: {
-        subjects: {
-          include: {
-            subject: true,
-          },
-        },
-      },
+      include: WITH_SUBJECTS,
     })
 
-    return {
-      success: true,
-      data: {
-        id: updatedProfile.id,
-        displayName: updatedProfile.displayName,
-        headline: updatedProfile.headline,
-        bio: updatedProfile.bio,
-        location: updatedProfile.location,
-        profilePhotoUrl: updatedProfile.profilePhotoUrl,
-        teachingMode: updatedProfile.teachingMode,
-        studentLevels: updatedProfile.studentLevels,
-        languages: updatedProfile.languages,
-        availability: updatedProfile.availability,
-        hourlyRate: updatedProfile.hourlyRate,
-        experience: updatedProfile.experience,
-        education: updatedProfile.education,
-        profileStatus: updatedProfile.profileStatus,
-        verificationStatus: updatedProfile.verificationStatus,
-        createdAt: updatedProfile.createdAt,
-        updatedAt: updatedProfile.updatedAt,
-        subjects: updatedProfile.subjects.map((ps) => ps.subject),
-      },
+    if (losesBadge) {
+      void notifyAdmins({
+        type: 'REVERIFY_TUTOR',
+        title: 'A verified tutor changed their credentials',
+        body: 'Their verified badge has been removed until the new details are checked.',
+        link: `/admin/tutors/${profile.id}`,
+      })
     }
+
+    return { success: true, data: toOwnProfile(updatedProfile) }
   } catch (error) {
     console.error('Error updating tutor profile:', error)
     return {
@@ -275,38 +231,7 @@ export async function getMyTutorProfile(userId) {
       }
     }
 
-    return {
-      success: true,
-      data: {
-        id: profile.id,
-        displayName: profile.displayName,
-        headline: profile.headline,
-        bio: profile.bio,
-        location: profile.location,
-        profilePhotoUrl: profile.profilePhotoUrl,
-        teachingMode: profile.teachingMode,
-        studentLevels: profile.studentLevels,
-        languages: profile.languages,
-        availability: profile.availability,
-        hourlyRate: profile.hourlyRate,
-        experience: profile.experience,
-        education: profile.education,
-        profileStatus: profile.profileStatus,
-        verificationStatus: profile.verificationStatus,
-        // Moderation feedback for the applicant. These are written only by the
-        // admin API and read back only by the tutor who owns the profile, so
-        // returning them here is safe: the status page needs the reference
-        // number, and on REJECTED or NEEDS_INFORMATION the reason and the
-        // admin's message are what the tutor has to act on.
-        // Requirements: 20.3, 21.5, 21.6, 22.7
-        applicationReference: profile.applicationReference,
-        rejectionReason: profile.rejectionReason,
-        adminMessage: profile.adminMessage,
-        createdAt: profile.createdAt,
-        updatedAt: profile.updatedAt,
-        subjects: profile.subjects.map((ps) => ps.subject),
-      },
-    }
+    return { success: true, data: toOwnProfile(profile) }
   } catch (error) {
     console.error('Error fetching tutor profile:', error)
     return {
@@ -318,29 +243,22 @@ export async function getMyTutorProfile(userId) {
 }
 
 /**
- * Generate an application reference in the format TT-YYYY-NNNNNN.
+ * Next application reference, TT-YYYY-NNNNNN.
  *
- * Must be called inside a Prisma transaction so that the count + write is
- * atomic and concurrent submissions cannot produce duplicate references.
- *
- * @param {object} tx - Prisma transaction client
- * @returns {Promise<string>}
+ * The advisory lock makes submissions take turns; it is released when the
+ * transaction ends. The highest number is used rather than a count, because a
+ * count goes backwards when an account is deleted and then repeats a reference.
  */
 async function generateApplicationReference(tx) {
-  const year = new Date().getFullYear()
-  const prefix = `TT-${year}-`
-
-  // Count profiles that already have a reference for this year
-  const count = await tx.tutorProfile.count({
-    where: {
-      applicationReference: {
-        startsWith: prefix,
-      },
-    },
+  const prefix = `TT-${new Date().getFullYear()}-`
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('tutor_application_reference'))`
+  const last = await tx.tutorProfile.findFirst({
+    where: { applicationReference: { startsWith: prefix } },
+    orderBy: { applicationReference: 'desc' },
+    select: { applicationReference: true },
   })
-
-  const seq = String(count + 1).padStart(6, '0')
-  return `${prefix}${seq}`
+  const next = last ? Number(last.applicationReference.slice(prefix.length)) + 1 : 1
+  return prefix + String(next).padStart(6, '0')
 }
 
 /**
@@ -411,6 +329,10 @@ export async function submitTutorProfile(userId) {
       bio: profile.bio,
       teachingMode: profile.teachingMode,
       hourlyRate: profile.hourlyRate,
+      currency: profile.currency,
+      countryCode: profile.countryCode,
+      city: profile.city,
+      contactPhone: profile.contactPhone,
       subjects: profile.subjects,
       studentLevels: profile.studentLevels,
     })
@@ -433,12 +355,14 @@ export async function submitTutorProfile(userId) {
         applicationReference = await generateApplicationReference(tx)
       }
 
+      await assignSlug(tx, profile)
+
       return tx.tutorProfile.update({
         where: { userId },
         data: {
           profileStatus: 'PENDING_REVIEW',
           applicationReference,
-          updatedAt: new Date(),
+          submittedAt: new Date(),
         },
         include: {
           subjects: {
@@ -448,6 +372,19 @@ export async function submitTutorProfile(userId) {
           },
         },
       })
+    })
+
+    void notifyAdmins({
+      type: 'TUTOR_APPLICATION',
+      title: 'New tutor application',
+      body: `Reference ${updatedProfile.applicationReference} is ready to review.`,
+      link: `/admin/tutors/${updatedProfile.id}`,
+    })
+    void notifyUser(userId, {
+      type: 'APPLICATION_RECEIVED',
+      title: 'We received your tutor application',
+      body: `Your reference is ${updatedProfile.applicationReference}. We will tell you when it has been reviewed.`,
+      link: '/tutor/application-status',
     })
 
     return {

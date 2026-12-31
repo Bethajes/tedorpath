@@ -44,7 +44,7 @@ export function BecomeATutorSection() {
           <div className="flex flex-col items-start gap-4 lg:items-end">
             <Link
               to="/become-a-tutor"
-              className="group inline-flex items-center justify-center gap-2 rounded-lg bg-accent-500 px-6 py-3.5 text-base font-medium text-white shadow-sm transition-colors hover:bg-accent-600"
+              className="group inline-flex items-center justify-center gap-2 rounded-lg bg-accent-500 px-6 py-3.5 text-base font-medium text-ink-950 shadow-sm transition-colors hover:bg-accent-400"
             >
               Become a Tutor
               <svg

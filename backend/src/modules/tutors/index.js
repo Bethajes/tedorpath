@@ -2,6 +2,8 @@ import { Router } from 'express'
 
 import { getTutorHandler, listTutorsHandler } from './controller.js'
 import { getPublicStats } from './statsController.js'
+import { handle } from '../../lib/http.js'
+import { listTutorPlaces } from './service.js'
 
 /**
  * Public tutor directory routes.
@@ -25,3 +27,4 @@ tutorsRouter.get('/:id', getTutorHandler)
 export const publicRouter = Router()
 
 publicRouter.get('/stats', getPublicStats)
+publicRouter.get('/places', handle(listTutorPlaces))

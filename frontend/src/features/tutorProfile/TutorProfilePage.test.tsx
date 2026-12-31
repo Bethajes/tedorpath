@@ -4,6 +4,8 @@ import fc from 'fast-check'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TUTOR_FIELDS, TUTOR_FIELD_ARBITRARIES } from '@/test/tutorFields'
+
 import { AuthContext } from '@/features/auth/authContext'
 import type { AuthContextValue } from '@/features/auth/authContext'
 import type { AuthStatus, AuthUser } from '@/features/auth/auth.types'
@@ -44,6 +46,7 @@ const TUTOR: TutorDetailDTO = {
   location: 'Addis Ababa',
   hourlyRate: 30,
   studentLevels: ['High School', 'University'],
+  ...TUTOR_FIELDS,
   languages: ['English', 'Amharic'],
   availability: 'Weekday evenings',
   experience: 'Twelve years in secondary and university maths.',
@@ -296,6 +299,7 @@ const tutorProfileArbitrary: fc.Arbitrary<TutorDetailDTO> = fc.record({
   location: fc.option(words(1, 2), { nil: null }),
   hourlyRate: fc.option(fc.integer({ min: 0, max: 500 }).map((value) => value / 100), { nil: null }),
   studentLevels: uniqueWords(1, 3),
+  ...TUTOR_FIELD_ARBITRARIES,
   languages: uniqueWords(1, 3),
   availability: fc.option(words(2, 5), { nil: null }),
   experience: fc.option(words(2, 6), { nil: null }),
@@ -446,6 +450,7 @@ describe('profile content (Requirement 10.1)', () => {
       experience: null,
       education: null,
       availability: null,
+      ...TUTOR_FIELDS,
       languages: [],
       subjects: [],
       studentLevels: [],
@@ -463,7 +468,7 @@ describe('profile content (Requirement 10.1)', () => {
     replyWith(tutorReply(TUTOR))
     await renderLoadedPage()
 
-    expect(stub.calls).toEqual([`/api/tutors/${TUTOR_ID}`])
+    expect(stub.calls.filter((path) => path.startsWith('/api/tutors'))).toEqual([`/api/tutors/${TUTOR_ID}`])
   })
 })
 
@@ -520,7 +525,7 @@ describe('missing or unapproved tutor (Requirement 10.2)', () => {
     await userEvent.click(screen.getByRole('button', { name: /try again/i }))
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace')
-    expect(stub.calls).toHaveLength(2)
+    expect(stub.calls.filter((path) => path.startsWith('/api/tutors'))).toHaveLength(2)
   })
 
   it('shows a loading state while the request is in flight', () => {

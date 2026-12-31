@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { Logo } from '@/components/brand/Logo'
 import { Container } from '@/components/layout/PageShell'
-import { telegramHandle, telegramLink } from '@/lib/contactConfig'
+import { SOCIAL_LINKS, telegramHandle, telegramLink } from '@/lib/contactConfig'
 
 interface FooterColumn {
   title: string
@@ -32,19 +32,21 @@ const COLUMNS: FooterColumn[] = [
     title: 'Tedor Tutors',
     links: [
       { to: '/about', label: 'About' },
+      { to: '/services', label: 'Services' },
       { to: '/#how-it-works', label: 'How It Works' },
       { to: '/tutors', label: 'Find a Tutor' },
+      { to: '/online-tutoring', label: 'Online tutoring' },
       { to: '/become-a-tutor', label: 'Become a Tutor' },
     ],
   },
   {
     title: 'Learn',
     links: [
-      { to: '/tutors?subject=mathematics', label: 'Mathematics' },
-      { to: '/tutors?subject=physics', label: 'Physics' },
-      { to: '/tutors?subject=programming', label: 'Programming' },
-      { to: '/tutors?subject=english', label: 'English' },
-      { to: '/tutors?subject=exam-preparation', label: 'Exam Preparation' },
+      { to: '/subjects/mathematics', label: 'Mathematics' },
+      { to: '/subjects/physics', label: 'Physics' },
+      { to: '/subjects/programming', label: 'Programming' },
+      { to: '/subjects/english', label: 'English' },
+      { to: '/subjects/exam-preparation', label: 'Exam Preparation' },
     ],
   },
   {
@@ -56,7 +58,11 @@ const COLUMNS: FooterColumn[] = [
   },
   {
     title: 'Support',
-    links: [{ to: '/contact', label: 'Contact' }],
+    links: [
+      { to: '/faq', label: 'FAQ' },
+      { to: '/contact', label: 'Contact' },
+      { to: '/articles', label: 'Articles' },
+    ],
   },
 ]
 
@@ -112,6 +118,15 @@ export function Footer() {
                       </a>
                     </li>
                   ) : null}
+                  {column.title === 'Support'
+                    ? SOCIAL_LINKS.map(([label, url]) => (
+                        <li key={label}>
+                          <a href={url} target="_blank" rel="noopener noreferrer" className="text-ink-400 transition-colors hover:text-accent-400">
+                            {label}
+                          </a>
+                        </li>
+                      ))
+                    : null}
                 </ul>
               </nav>
             ))}
