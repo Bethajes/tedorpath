@@ -64,14 +64,35 @@ Any host that runs a Dockerfile works (Render, Railway, Fly.io). It needs:
 
 - PostgreSQL 16, with its address in `DATABASE_URL`. The database user must be
   allowed to create the `pg_trgm` extension. Neon, Supabase and RDS allow this.
-- A **persistent disk mounted at `/data`**. Without one, every photo and tutor
+- A **persistent disk mounted at `/data`**, or a bucket (`S3_BUCKET`). Without one, every photo and tutor
   document is lost at the next deployment.
 - `npx prisma migrate deploy` as the release command.
 - `/api/health/ready` as the health check.
 
-Run one copy of the app. Uploads are on its disk and rate limits are in its memory,
-so a second copy would need object storage (replace `backend/src/lib/storage.js`)
-and a shared rate-limit store.
+To run several copies, set `S3_BUCKET` and the `AWS_*` settings so uploads go to an
+S3-compatible bucket. Rate limits are counted separately by each copy.
+
+## On Neon
+
+The whole site can run in one [Neon](https://neon.com) project: PostgreSQL, a private
+bucket for uploads, and one function that serves the website and the API.
+
+1. Build: `npm run build` in `frontend`, then `npm run build:neon` in `backend`. It prints
+   `RELEASE_SHA256`.
+2. Put `backend/hosting/neon/out/release.gz` at a public address. The `neon-release` branch
+   of this repository is used for that. It holds only built code, never settings.
+3. Deploy `backend/hosting/neon/out/index.mjs` as the function (Node.js 24), with
+   `NODE_ENV=production`, `FRONTEND_URL`, `CORS_ORIGINS`, `TRUST_PROXY=1`, `S3_BUCKET`,
+   `RELEASE_URL` and `RELEASE_SHA256`. Neon supplies the database and bucket settings.
+
+For later updates, only `RELEASE_URL` and `RELEASE_SHA256` change. The function checks the
+release, applies new migrations, adds the subjects and starter FAQs on the first run, and
+keeps its own copy of the release in the bucket.
+
+To make someone an administrator, let them register, then run `admin:create` with
+`DATABASE_URL` set to the Neon connection string.
+
+A request can be at most 10 MB, so documents must be slightly smaller than that.
 
 ## Updating
 

@@ -21,12 +21,14 @@
     "setup": "prisma generate && prisma migrate deploy",
     "auth:check": "node scripts/check-google-auth.mjs",
     "db:seed:base": "node prisma/seed-base.js",
-    "admin:create": "node scripts/create-admin.mjs"
+    "admin:create": "node scripts/create-admin.mjs",
+    "build:neon": "node hosting/neon/build.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "argon2": "^0.45.1",
+    "aws4fetch": "^1.0.20",
     "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dotenv": "^18.0.4",
@@ -39,6 +41,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "fast-check": "^4.10.2",
     "prisma": "^7.10.0"
   }

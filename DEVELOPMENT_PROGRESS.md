@@ -2,7 +2,7 @@
 
 Last updated 31 December 2026.
 
-**Tests on this date:** backend 355 of 355 passed, against PostgreSQL 16. Frontend 262
+**Tests on this date:** backend 357 of 357 passed, against PostgreSQL 16. Frontend 262
 of 262 passed. The production build and lint finish without errors.
 
 **Also run by hand, in Chrome at phone and desktop size:** every public and admin page
@@ -29,7 +29,7 @@ the Docker image, starts it as `docs/DEPLOYMENT.md` describes, creates an admini
 | 9. Payments and notifications | Built, need your accounts | `modules/payments`, `lib/notify.js` |
 | 10. Security, speed, accessibility | Done except the items below | `middleware/security.js` |
 | 11. Automated tests | Done | `backend/tests`, `*.test.tsx`, `.github/workflows/ci.yml` |
-| 12. Deployment | Prepared, not deployed | `Dockerfile`, `docs/DEPLOYMENT.md` |
+| 12. Deployment | Running on Neon | `backend/hosting/neon`, `Dockerfile`, `docs/DEPLOYMENT.md` |
 
 ## Database changes
 
@@ -63,7 +63,6 @@ Not built:
 - Homepage sections other than its search title and description are edited in code.
 - Personal Telegram notifications. Telegram alerts go to one team chat only.
 - Chat between families and tutors. After accepting, the tutor gets the phone number.
-- Object storage for files, needed only to run more than one copy of the app.
 - Automatic error alerts.
 - Backend in TypeScript. It is modern JavaScript with validation at every entry point.
   Converting it would have changed every file without changing what the site does.

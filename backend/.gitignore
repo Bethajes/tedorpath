@@ -7,3 +7,4 @@ node_modules
 # also matches src/modules/uploads and once kept that module out of git.
 /uploads/
 /private-uploads/
+/hosting/neon/out/

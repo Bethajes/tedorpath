@@ -117,10 +117,8 @@ export const env = {
    * configuration at all. The directory is served as read-only static content
    * and is created on demand.
    *
-   * This is deliberately local disk: it suits a single-node deployment and
-   * keeps the app runnable with no external services. A multi-instance
-   * deployment needs shared storage (S3 or equivalent) instead — the stored
-   * value in the database is a URL, so only `storage.js` has to change.
+   * Local disk suits one copy of the app. To run several, or on a host without
+   * a disk, set S3_BUCKET and files go to object storage instead.
    */
   get uploadDir() {
     return process.env.UPLOAD_DIR?.trim() || 'uploads'
@@ -128,6 +126,20 @@ export const env = {
   /** Private tutor documents. Must never be inside a served directory. */
   get privateUploadDir() {
     return process.env.PRIVATE_UPLOAD_DIR?.trim() || 'private-uploads'
+  },
+  /** S3-compatible bucket for uploads. Unset means the folders above. */
+  get s3Bucket() {
+    return process.env.S3_BUCKET?.trim() ?? ''
+  },
+  get s3Endpoint() {
+    return requireEnv('AWS_ENDPOINT_URL_S3').replace(/\/+$/, '')
+  },
+  get s3Credentials() {
+    return {
+      accessKeyId: requireEnv('AWS_ACCESS_KEY_ID'),
+      secretAccessKey: requireEnv('AWS_SECRET_ACCESS_KEY'),
+      region: process.env.AWS_REGION?.trim() || 'us-east-1',
+    }
   },
   /** Built frontend to serve. Unset means the API runs on its own. */
   get frontendDist() {
