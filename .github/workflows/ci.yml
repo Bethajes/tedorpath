@@ -1,0 +1,70 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: tedorpath, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: tedorpath }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U tedorpath" --health-interval 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://tedorpath:ci-only@127.0.0.1:5432/tedorpath?schema=public
+      CORS_ORIGINS: http://localhost:5173
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed:base
+      - run: npm test
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+  # The same steps as a first deployment in docs/DEPLOYMENT.md.
+  deploy-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write throwaway settings
+        run: |
+          cat > .env <<'ENV'
+          POSTGRES_PASSWORD=cionly
+          NODE_ENV=production
+          FRONTEND_URL=https://ci.example.com
+          CORS_ORIGINS=https://ci.example.com
+          TRUST_PROXY=1
+          ENV
+      - run: docker compose up -d --build
+      - run: docker compose run --rm app npm run db:seed:base
+      - name: Create an administrator
+        run: docker compose run --rm -e ADMIN_PASSWORD=Throwaway-ci-9173 app npm run admin:create -- --email admin@ci.example.com --name "CI Admin"
+      - name: Open the site
+        run: |
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:4000/api/health/ready
+          curl -fsS http://127.0.0.1:4000/ | grep -q "<title>"
+          curl -fsS http://127.0.0.1:4000/sitemap.xml | grep -q "https://ci.example.com"
+          curl -fsS -H 'Content-Type: application/json' -H 'Origin: https://ci.example.com' \
+            -d '{"email":"admin@ci.example.com","password":"Throwaway-ci-9173"}' \
+            http://127.0.0.1:4000/api/auth/login -o /dev/null
+      - name: Uploads folder is writable
+        run: docker compose exec -T app sh -c 'touch /data/uploads/x /data/private-uploads/x && rm /data/uploads/x /data/private-uploads/x'
+      - if: failure()
+        run: docker compose logs

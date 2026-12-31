@@ -2,6 +2,14 @@ import { Link } from 'react-router-dom'
 
 import { Container, PageShell } from '@/components/layout/PageShell'
 
+/** Each line describes something the platform does today. */
+const PRINCIPLES = [
+  ['Reviewed profiles', 'Someone on our team reads every tutor application. A profile is public only after it is approved.'],
+  ['Private by default', "A tutor's documents and phone number, and a family's contact details, are not public."],
+  ['People do the matching', 'When you send a request, our team chooses who to ask. The tutor then decides whether to accept.'],
+  ['Based in Ethiopia, open to everyone', 'We started with families and tutors in Ethiopia. Online lessons work from any country.'],
+] as const
+
 export function AboutPage() {
   return (
     <PageShell>
@@ -25,6 +33,16 @@ export function AboutPage() {
           </p>
         </div>
 
+        <h2 className="mt-12 text-2xl font-bold">How we work</h2>
+        <dl className="mt-5 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+          {PRINCIPLES.map(([title, text]) => (
+            <div key={title}>
+              <dt className="font-semibold text-ink-900">{title}</dt>
+              <dd className="mt-1 leading-relaxed text-ink-600">{text}</dd>
+            </div>
+          ))}
+        </dl>
+
         <section
           id="become-a-tutor"
           aria-labelledby="become-a-tutor-heading"
@@ -40,15 +58,14 @@ export function AboutPage() {
             Become a tutor
           </h2>
           <p className="mt-3 leading-relaxed text-ink-600">
-            We are still building the Tedor tutor network and tutor registration is not open
-            yet. If you teach a subject covered on the site and would like to be considered when
-            it opens, get in touch and tell us what you teach.
+            Applications are open. Create your profile, add your documents, and a person on our
+            team will review it before it appears in the directory.
           </p>
           <Link
-            to="/contact"
+            to="/become-a-tutor"
             className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-600 px-5 py-3 text-[0.95rem] font-medium text-white transition-colors hover:bg-brand-700"
           >
-            Get in touch
+            Apply to teach
           </Link>
         </section>
 

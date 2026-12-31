@@ -1,4 +1,42 @@
+import { countryName, countrySlug, resolveCountry, toPlaceSlug } from '../../lib/countries.js'
 import { prisma } from '../../lib/prisma.js'
+
+/** The only profiles the public may ever see. */
+export const PUBLIC_PROFILE = { profileStatus: 'APPROVED', user: { status: 'ACTIVE' } }
+
+/** Fields added with international discovery. All of them are public. */
+const PLACE_AND_CREDENTIALS = {
+  slug: true,
+  countryCode: true,
+  city: true,
+  citySlug: true,
+  currency: true,
+  experienceYears: true,
+  qualificationLevel: true,
+  gender: true,
+  availableDays: true,
+  availableTimes: true,
+  verificationStatus: true,
+}
+
+function placeAndCredentials(profile) {
+  return {
+    slug: profile.slug ?? profile.id,
+    countryCode: profile.countryCode ?? null,
+    country: countryName(profile.countryCode),
+    countrySlug: countrySlug(profile.countryCode),
+    city: profile.city ?? null,
+    citySlug: profile.citySlug ?? null,
+    currency: profile.currency ?? null,
+    experienceYears: profile.experienceYears ?? null,
+    qualificationLevel: profile.qualificationLevel ?? null,
+    gender: profile.gender ?? null,
+    availableDays: profile.availableDays ?? [],
+    availableTimes: profile.availableTimes ?? [],
+    // A yes or no. The internal review state is nobody else's business.
+    verified: profile.verificationStatus === 'VERIFIED',
+  }
+}
 
 /**
  * TutorDetailDTO field selection — full public profile, never private User fields.
@@ -18,7 +56,11 @@ const TUTOR_DETAIL_SELECT = {
   availability: true,
   experience: true,
   education: true,
+  institution: true,
+  fieldOfStudy: true,
+  ...PLACE_AND_CREDENTIALS,
   createdAt: true,
+  updatedAt: true,
   subjects: {
     select: {
       subject: {
@@ -45,6 +87,7 @@ const TUTOR_CARD_SELECT = {
   // Sent on the card so a visitor filtering by language can see why a tutor
   // matched, without opening the profile. Requirement: 30.6
   languages: true,
+  ...PLACE_AND_CREDENTIALS,
   createdAt: true,
   updatedAt: true,
   subjects: {
@@ -63,6 +106,7 @@ const TUTOR_CARD_SELECT = {
 function toTutorCardDTO(profile) {
   return {
     id: profile.id,
+    ...placeAndCredentials(profile),
     displayName: profile.displayName,
     headline: profile.headline,
     bio: profile.bio ? profile.bio.substring(0, 200) : null,
@@ -191,14 +235,34 @@ export async function listTutors({
   language,
   minRate,
   maxRate,
+  country,
+  city,
+  currency,
+  qualification,
+  minExperience,
+  verified,
+  gender,
+  day,
+  time,
   sort = 'recommended',
   page = 1,
   limit = 12,
 } = {}) {
   // Base where clause — APPROVED only, always
-  const where = {
-    profileStatus: 'APPROVED',
+  const where = { ...PUBLIC_PROFILE }
+
+  if (country) {
+    // An unknown country is a search with no results, not a search of everywhere.
+    where.countryCode = resolveCountry(country) ?? '--'
   }
+  if (city) where.citySlug = toPlaceSlug(city)
+  if (currency) where.currency = currency
+  if (qualification?.length) where.qualificationLevel = { in: qualification }
+  if (minExperience !== undefined) where.experienceYears = { gte: minExperience }
+  if (verified) where.verificationStatus = 'VERIFIED'
+  if (gender) where.gender = gender
+  if (day) where.availableDays = { has: day }
+  if (time) where.availableTimes = { has: time }
 
   // Subject slug filter
   if (subject) {
@@ -216,7 +280,8 @@ export async function listTutors({
 
   // Teaching mode filter
   if (mode) {
-    where.teachingMode = mode
+    // A tutor who does both is an answer to either question.
+    where.teachingMode = mode === 'BOTH' ? 'BOTH' : { in: [mode, 'BOTH'] }
   }
 
   // Both of these reach a Prisma `contains`, which would treat a `%` or `_` in
@@ -272,6 +337,7 @@ export async function listTutors({
         { displayName: { contains: searchTerm, mode: 'insensitive' } },
         { headline: { contains: searchTerm, mode: 'insensitive' } },
         { location: { contains: searchTerm, mode: 'insensitive' } },
+        { city: { contains: searchTerm, mode: 'insensitive' } },
         {
           subjects: {
             some: {
@@ -304,9 +370,10 @@ export async function listTutors({
   let orderBy
   if (sort === 'price_asc') {
     // nulls last via Prisma nulls option
-    orderBy = [{ hourlyRate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }]
+    // Currency first: 500 ETB is not more expensive than 40 USD.
+    orderBy = [{ currency: 'asc' }, { hourlyRate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }]
   } else if (sort === 'price_desc') {
-    orderBy = [{ hourlyRate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+    orderBy = [{ currency: 'asc' }, { hourlyRate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
   } else if (sort === 'newest') {
     orderBy = [{ createdAt: 'desc' }]
   } else {
@@ -316,6 +383,9 @@ export async function listTutors({
     // back to newest updated.
     orderBy = [{ updatedAt: 'desc' }, { createdAt: 'desc' }]
   }
+
+  // A stable last key, or equal rows can repeat or vanish between pages.
+  orderBy.push({ id: 'desc' })
 
   const skip = (page - 1) * limit
 
@@ -346,6 +416,10 @@ export async function listTutors({
 function toTutorDetailDTO(profile) {
   return {
     id: profile.id,
+    ...placeAndCredentials(profile),
+    institution: profile.institution ?? null,
+    fieldOfStudy: profile.fieldOfStudy ?? null,
+    updatedAt: profile.updatedAt,
     displayName: profile.displayName,
     headline: profile.headline,
     bio: profile.bio ?? null,
@@ -366,17 +440,20 @@ function toTutorDetailDTO(profile) {
 }
 
 /**
- * Fetch a single approved tutor profile by ID.
+ * Fetch a single approved tutor profile by its public slug, or by ID so links
+ * shared before slugs existed keep working.
  *
  * Returns null for non-existent or non-APPROVED profiles.
  * Requirements: 5.1, 5.2, 5.3, 5.4
  *
- * @param {string} id - TutorProfile UUID
+ * @param {string} idOrSlug
  * @returns {Promise<object|null>} TutorDetailDTO or null
  */
-export async function getTutorById(id) {
+export async function getTutorById(idOrSlug) {
+  // Postgres rejects a non-UUID with an error, so the column is chosen first.
+  const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(idOrSlug)
   const profile = await prisma.tutorProfile.findFirst({
-    where: { id, profileStatus: 'APPROVED' },
+    where: { ...(isId ? { id: idOrSlug } : { slug: idOrSlug }), ...PUBLIC_PROFILE },
     select: TUTOR_DETAIL_SELECT,
   })
 
@@ -416,35 +493,68 @@ function countDistinctNonBlank(rows, field) {
  * Only APPROVED profiles contribute. A draft, rejected or suspended tutor is not
  * publicly visible, so counting one would overstate the marketplace.
  *
- * `universities` and `countries` are counted from tutor-authored free text
- * rather than a normalised table, so they are "how many distinct entries
- * approved tutors have written", not a verified institution or country list.
+ * `countries` counts real country codes. `universities` counts distinct
+ * institutions as tutors wrote them, which is not a verified list.
  * Requirements: 4.4
  *
  * @returns {Promise<{approvedTutors: number, subjects: number, universities: number, countries: number}>}
  */
 export async function getPublicStats() {
-  const approvedWhere = { profileStatus: 'APPROVED' }
+  const approvedWhere = PUBLIC_PROFILE
 
-  const [approvedTutors, subjects, educationGroups, locationGroups] = await Promise.all([
+  const [approvedTutors, subjects, institutionGroups, countryGroups] = await Promise.all([
     prisma.tutorProfile.count({ where: approvedWhere }),
     // Deactivated subjects are hidden from every picker, so they must not be
     // counted as subjects a visitor can actually find a tutor for.
     prisma.subject.count({ where: { active: true } }),
     prisma.tutorProfile.groupBy({
-      by: ['education'],
-      where: { ...approvedWhere, education: { not: null } },
+      by: ['institution'],
+      where: { ...approvedWhere, institution: { not: null } },
     }),
     prisma.tutorProfile.groupBy({
-      by: ['location'],
-      where: { ...approvedWhere, location: { not: null } },
+      by: ['countryCode'],
+      where: { ...approvedWhere, countryCode: { not: null } },
     }),
   ])
 
   return {
     approvedTutors,
     subjects,
-    universities: countDistinctNonBlank(educationGroups, 'education'),
-    countries: countDistinctNonBlank(locationGroups, 'location'),
+    universities: countDistinctNonBlank(institutionGroups, 'institution'),
+    countries: countDistinctNonBlank(countryGroups, 'countryCode'),
   }
+}
+
+/**
+ * Places that have at least one public tutor, with counts.
+ *
+ * Drives the location filter, the internal links and the sitemap, which is what
+ * keeps the site from ever offering a page for a place with nobody in it.
+ */
+export async function listTutorPlaces() {
+  const rows = await prisma.tutorProfile.groupBy({
+    by: ['countryCode', 'citySlug'],
+    where: { ...PUBLIC_PROFILE, countryCode: { not: null } },
+    _count: { _all: true },
+    _max: { city: true, updatedAt: true },
+  })
+  const countries = new Map()
+  for (const row of rows) {
+    const entry = countries.get(row.countryCode) ?? {
+      code: row.countryCode,
+      name: countryName(row.countryCode),
+      slug: countrySlug(row.countryCode),
+      tutors: 0,
+      updatedAt: row._max.updatedAt,
+      cities: [],
+    }
+    entry.tutors += row._count._all
+    if (row._max.updatedAt > entry.updatedAt) entry.updatedAt = row._max.updatedAt
+    if (row.citySlug) {
+      entry.cities.push({ name: row._max.city, slug: row.citySlug, tutors: row._count._all, updatedAt: row._max.updatedAt })
+    }
+    countries.set(row.countryCode, entry)
+  }
+  const byTutors = (a, b) => b.tutors - a.tutors || a.name.localeCompare(b.name)
+  return [...countries.values()].map((c) => ({ ...c, cities: c.cities.sort(byTutors) })).sort(byTutors)
 }

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setAdminToken } from '@/features/adminRequests/adminSession'
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage'
 import { AdminRequestDetailPage } from '@/pages/AdminRequestDetailPage'
 import { AdminRequestsPage } from '@/pages/AdminRequestsPage'
@@ -16,8 +15,6 @@ import { AdminRequestsPage } from '@/pages/AdminRequestsPage'
  * the status + notes controls. The end-to-end behaviour against the real
  * database is covered by backend/tests/admin.api.test.mjs.
  */
-
-const TOKEN = 'test-admin-token'
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -44,7 +41,7 @@ const listItem = (overrides: Record<string, unknown> = {}) => ({
   subject: 'Mathematics',
   educationLevel: 'University',
   learningMode: 'Online',
-  status: 'NEW',
+  status: 'PENDING',
   // Recent enough that the relative time renders as "N days ago" rather than
   // falling back to the absolute date.
   createdAt: '2026-09-29T10:00:00.000Z',
@@ -76,8 +73,11 @@ const detailRecord = (overrides: Record<string, unknown> = {}) => ({
 function defaultStats(overrides: Record<string, unknown> = {}) {
   return {
     total: 3,
-    NEW: 1,
-    CONTACTED: 1,
+    PENDING: 1,
+    REVIEWING: 1,
+    MATCHING: 0,
+    TUTOR_ASSIGNED: 0,
+    ACCEPTED: 0,
     IN_PROGRESS: 1,
     COMPLETED: 0,
     CANCELLED: 0,
@@ -118,6 +118,8 @@ function stubApi(routes: {
           })
     }
 
+    if (url.pathname.endsWith('/suggested-tutors')) return jsonResponse({ success: true, data: [] })
+
     if (url.pathname.startsWith('/api/admin/tutor-requests/')) {
       if (method === 'PATCH') {
         const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
@@ -140,7 +142,6 @@ function renderAt(ui: React.ReactElement, path: string) {
 }
 
 beforeEach(() => {
-  setAdminToken(TOKEN)
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -157,7 +158,7 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByText('Loading dashboard…')).toBeInTheDocument()
 
     await waitFor(() => expect(screen.getByText('Total Requests')).toBeInTheDocument())
-    expect(screen.getByText('Contacted')).toBeInTheDocument()
+    expect(screen.getByText('Finding a tutor')).toBeInTheDocument()
     expect(screen.getByText('In Progress')).toBeInTheDocument()
     expect(screen.getByText('Completed')).toBeInTheDocument()
 
@@ -173,8 +174,8 @@ describe('AdminDashboardPage', () => {
           success: true,
           data: defaultStats({
             total: 0,
-            NEW: 0,
-            CONTACTED: 0,
+            PENDING: 0,
+            REVIEWING: 0,
             IN_PROGRESS: 0,
             COMPLETED: 0,
             CANCELLED: 0,
@@ -213,7 +214,7 @@ describe('AdminDashboardPage', () => {
 
     await waitFor(() => expect(screen.getByText('Latest requests')).toBeInTheDocument())
     expect(screen.getByText('Abel Tesfaye')).toBeInTheDocument()
-    expect(screen.getAllByText('NEW').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('New').length).toBeGreaterThan(0)
   })
 
   it('shows how long ago each request arrived, not just the date', async () => {
@@ -244,7 +245,7 @@ describe('AdminDashboardPage', () => {
     expect(within(section).getByText('1 waiting for a first reply')).toBeInTheDocument()
     expect(
       within(section).getByRole('link', { name: /see all new requests/i }),
-    ).toHaveAttribute('href', '/admin/requests?status=NEW')
+    ).toHaveAttribute('href', '/admin/requests?status=PENDING')
   })
 
   it('lists each request once, linking straight to its detail page', async () => {
@@ -266,7 +267,7 @@ describe('AdminDashboardPage', () => {
     renderAt(<AdminDashboardPage />, '/admin')
 
     const row = (await screen.findByRole('link', { name: 'Abel Tesfaye' })).closest('li')!
-    expect(within(row).getByText('NEW')).toBeInTheDocument()
+    expect(within(row).getByText('New')).toBeInTheDocument()
   })
 
   it('shows both queues, so a waiting tutor application is not invisible', async () => {
@@ -294,7 +295,7 @@ describe('AdminDashboardPage', () => {
         jsonResponse({
           success: true,
           data: defaultStats({
-            NEW: 0,
+            PENDING: 0,
             tutorApplications: { total: 1, PENDING_REVIEW: 0, NEEDS_INFORMATION: 0, APPROVED: 1 },
           }),
         }),
@@ -332,8 +333,8 @@ describe('AdminDashboardPage', () => {
     stubApi({})
     renderAt(<AdminDashboardPage />, '/admin')
 
-    const newCard = (await screen.findByText('New')).closest('a')!
-    expect(newCard).toHaveAttribute('href', '/admin/requests?status=NEW')
+    const newCard = (await screen.findAllByText('New'))[0].closest('a')!
+    expect(newCard).toHaveAttribute('href', '/admin/requests?status=PENDING')
 
     const completedCard = screen.getByText('Completed').closest('a')!
     expect(completedCard).toHaveAttribute('href', '/admin/requests?status=COMPLETED')
@@ -364,7 +365,7 @@ describe('AdminRequestsPage', () => {
     }
   })
 
-  it('sends the admin token with requests', async () => {
+  it('relies on the session cookie, with no token readable by scripts', async () => {
     stubApi({})
     renderAt(<AdminRequestsPage />, '/admin/requests')
     await waitFor(() => expect(screen.getAllByText('Abel Tesfaye').length).toBeGreaterThan(0))
@@ -373,7 +374,9 @@ describe('AdminRequestsPage', () => {
       String(input).includes('/api/admin/tutor-requests'),
     )
     const headers = (call?.[1] as RequestInit | undefined)?.headers as Record<string, string>
-    expect(headers.Authorization).toBe(`Bearer ${TOKEN}`)
+    expect(headers.Authorization).toBeUndefined()
+    expect((call?.[1] as RequestInit | undefined)?.credentials).toBe('include')
+    expect(window.sessionStorage).toHaveLength(0)
   })
 
   it('sends a debounced search term', async () => {
@@ -429,8 +432,11 @@ describe('AdminRequestsPage', () => {
     expect(options.map((o) => o.textContent)).toEqual([
       'All',
       'New',
-      'Contacted',
-      'In Progress',
+      'Reviewing',
+      'Finding a tutor',
+      'Waiting for tutor',
+      'Tutor accepted',
+      'In progress',
       'Completed',
       'Cancelled',
     ])
@@ -603,16 +609,16 @@ describe('AdminRequestDetailPage', () => {
     renderAt(<AdminRequestDetailPage />, `/admin/requests/${id}`)
 
     await waitFor(() => expect(screen.getByLabelText('Status')).toBeInTheDocument())
-    await user.selectOptions(screen.getByLabelText('Status'), 'CONTACTED')
+    await user.selectOptions(screen.getByLabelText('Status'), 'REVIEWING')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(patches).toHaveLength(1))
-    expect(patches[0]).toMatchObject({ status: 'CONTACTED' })
+    expect(patches[0]).toMatchObject({ status: 'REVIEWING' })
   })
 
-  it('walks NEW -> CONTACTED -> IN_PROGRESS -> COMPLETED', async () => {
+  it('walks PENDING -> REVIEWING -> IN_PROGRESS -> COMPLETED', async () => {
     const user = userEvent.setup()
-    let current: Record<string, unknown> = { status: 'NEW' }
+    let current: Record<string, unknown> = { status: 'PENDING' }
     const patches: unknown[] = []
     stubApi({
       detail: () => jsonResponse({ success: true, data: detailRecord(current) }),
@@ -626,14 +632,14 @@ describe('AdminRequestDetailPage', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Status')).toBeInTheDocument())
 
-    for (const next of ['CONTACTED', 'IN_PROGRESS', 'COMPLETED']) {
+    for (const next of ['REVIEWING', 'IN_PROGRESS', 'COMPLETED']) {
       await user.selectOptions(screen.getByLabelText('Status'), next)
       await user.click(screen.getByRole('button', { name: 'Save changes' }))
       await waitFor(() => expect(patches[patches.length - 1]).toMatchObject({ status: next }))
     }
 
     expect(patches.map((p) => (p as { status: string }).status)).toEqual([
-      'CONTACTED',
+      'REVIEWING',
       'IN_PROGRESS',
       'COMPLETED',
     ])
@@ -688,7 +694,7 @@ describe('AdminRequestDetailPage', () => {
     // Nothing is deleted until confirmed.
     expect(deleted).toBe(false)
     expect(
-      screen.getByText('Delete this request permanently? This cannot be undone.'),
+      screen.getByText(/^Delete this request\? It disappears from every list/),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Yes, delete it' }))

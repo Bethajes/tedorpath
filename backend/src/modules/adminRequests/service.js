@@ -1,4 +1,7 @@
+import { audit } from '../../lib/audit.js'
+import { countryName } from '../../lib/countries.js'
 import { prisma } from '../../lib/prisma.js'
+import { offerToTutor, setRequestStatus } from '../requests/workflow.js'
 
 /**
  * Database access for the admin dashboard.
@@ -41,6 +44,7 @@ function shapeTutor(request) {
   const { tutorProfile, ...rest } = request
   return {
     ...rest,
+    ...('countryCode' in rest && { country: countryName(rest.countryCode) }),
     tutor: tutorProfile
       ? {
           id: tutorProfile.id,
@@ -88,6 +92,30 @@ const DETAIL_COLUMNS = {
   // request without opening the tutor's profile first. Requirement 13.1
   tutorProfileId: true,
   tutorProfile: TUTOR_INCLUDE,
+  userId: true,
+  countryCode: true,
+  city: true,
+  child: { select: { name: true, educationLevel: true, grade: true, learningNotes: true } },
+  assignments: {
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      status: true,
+      message: true,
+      declineReason: true,
+      createdAt: true,
+      respondedAt: true,
+      tutorProfile: { select: { id: true, displayName: true, slug: true, contactPhone: true } },
+    },
+  },
+  events: {
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, fromStatus: true, toStatus: true, note: true, createdAt: true },
+  },
+  paymentIntents: {
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, amount: true, currency: true, status: true, createdAt: true },
+  },
 }
 
 /** Case-insensitive "contains" across the searchable client/subject columns. */
@@ -110,6 +138,7 @@ function searchFilter(term) {
 
 export async function listTutorRequests({ page, limit, status, search }) {
   const where = {
+    deletedAt: null,
     ...(status && status !== 'all' ? { status } : {}),
     ...(searchFilter(search) ?? {}),
   }
@@ -148,8 +177,8 @@ export async function listTutorRequests({ page, limit, status, search }) {
  */
 export async function getRequestStats() {
   const [total, grouped, tutorApplications] = await Promise.all([
-    prisma.tutorRequest.count(),
-    prisma.tutorRequest.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.tutorRequest.count({ where: { deletedAt: null } }),
+    prisma.tutorRequest.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
     prisma.tutorProfile.groupBy({ by: ['profileStatus'], _count: { _all: true } }),
   ])
 
@@ -162,8 +191,11 @@ export async function getRequestStats() {
 
   return {
     total,
-    NEW: byStatus.NEW ?? 0,
-    CONTACTED: byStatus.CONTACTED ?? 0,
+    PENDING: byStatus.PENDING ?? 0,
+    REVIEWING: byStatus.REVIEWING ?? 0,
+    MATCHING: byStatus.MATCHING ?? 0,
+    TUTOR_ASSIGNED: byStatus.TUTOR_ASSIGNED ?? 0,
+    ACCEPTED: byStatus.ACCEPTED ?? 0,
     IN_PROGRESS: byStatus.IN_PROGRESS ?? 0,
     COMPLETED: byStatus.COMPLETED ?? 0,
     CANCELLED: byStatus.CANCELLED ?? 0,
@@ -177,30 +209,131 @@ export async function getRequestStats() {
 }
 
 export async function getTutorRequest(id) {
-  const request = await prisma.tutorRequest.findUnique({
-    where: { id },
+  const request = await prisma.tutorRequest.findFirst({
+    where: { id, deletedAt: null },
     select: DETAIL_COLUMNS,
   })
 
   return request ? shapeTutor(request) : null
 }
 
-/** Applies only the fields the admin is allowed to change. */
-export async function updateTutorRequest(id, { status, adminNotes }) {
-  const data = {}
-  if (status !== undefined) data.status = status
-  if (adminNotes !== undefined) data.adminNotes = adminNotes
-
-  return prisma.tutorRequest.update({
-    where: { id },
-    data,
-    select: DETAIL_COLUMNS,
-  })
+/** Applies only what an admin may change: the workflow state and internal notes. */
+export async function updateTutorRequest(id, { status, adminNotes, note }, req) {
+  if (status !== undefined) {
+    await prisma.$transaction(async (tx) => {
+      const { changed, request } = await setRequestStatus(id, status, { actorId: req.user.id, note, tx })
+      if (changed) await audit(req, 'REQUEST_STATUS_CHANGED', 'TutorRequest', id, { from: request.status, to: status }, tx)
+    })
+  }
+  if (adminNotes !== undefined) {
+    const { count } = await prisma.tutorRequest.updateMany({ where: { id, deletedAt: null }, data: { adminNotes } })
+    if (count !== 1) return null
+  }
+  return getTutorRequest(id)
 }
 
-export async function deleteTutorRequest(id) {
-  // deleteMany avoids throwing when the row is already gone, letting the
-  // controller answer 404 consistently.
-  const { count } = await prisma.tutorRequest.deleteMany({ where: { id } })
-  return count > 0
+export async function assignTutor(id, { tutorProfileId, message }, req) {
+  await offerToTutor(id, tutorProfileId, {
+    actorId: req.user.id,
+    message,
+    audit: (tx, assignmentId) => audit(req, 'REQUEST_ASSIGNED', 'TutorRequest', id, { tutorProfileId, assignmentId }, tx),
+  })
+  return getTutorRequest(id)
+}
+
+/**
+ * Approved tutors ranked for one request.
+ *
+ * The rules are deliberately plain so an admin can see why somebody is listed:
+ * they must teach the subject, and each further match is named.
+ */
+export async function suggestTutors(id, search) {
+  const request = await prisma.tutorRequest.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      subject: true,
+      educationLevel: true,
+      learningMode: true,
+      countryCode: true,
+      city: true,
+      tutorProfileId: true,
+      assignments: { where: { status: 'DECLINED' }, select: { tutorProfileId: true } },
+    },
+  })
+  if (!request) return null
+
+  const tutors = await prisma.tutorProfile.findMany({
+    where: {
+      profileStatus: 'APPROVED',
+      user: { status: 'ACTIVE' },
+      id: { notIn: request.assignments.map((row) => row.tutorProfileId) },
+      ...(search
+        ? { displayName: { contains: search, mode: 'insensitive' } }
+        : {
+            OR: [
+              { subjects: { some: { subject: { name: request.subject } } } },
+              ...(request.tutorProfileId ? [{ id: request.tutorProfileId }] : []),
+            ],
+          }),
+    },
+    select: {
+      id: true,
+      displayName: true,
+      headline: true,
+      city: true,
+      countryCode: true,
+      teachingMode: true,
+      studentLevels: true,
+      hourlyRate: true,
+      currency: true,
+      verificationStatus: true,
+      subjects: { select: { subject: { select: { name: true } } } },
+      _count: { select: { assignments: { where: { activeRequestId: { not: null } } } } },
+    },
+    orderBy: { updatedAt: 'desc' },
+    take: 200,
+  })
+
+  const sameText = (a, b) => Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase())
+  return tutors
+    .map(({ subjects, _count, ...tutor }) => {
+      const reasons = []
+      let score = 0
+      const add = (points, reason) => {
+        score += points
+        reasons.push(reason)
+      }
+      if (tutor.id === request.tutorProfileId) add(10, 'Chosen by the client')
+      if (subjects.some((row) => row.subject.name === request.subject)) add(4, `Teaches ${request.subject}`)
+      if (tutor.studentLevels.includes(request.educationLevel)) add(3, request.educationLevel)
+      if (request.learningMode === 'Online' && tutor.teachingMode !== 'IN_PERSON') add(2, 'Teaches online')
+      if (request.learningMode === 'In-person' && tutor.teachingMode !== 'ONLINE') add(2, 'Teaches in person')
+      if (sameText(tutor.city, request.city)) add(2, `In ${tutor.city}`)
+      else if (request.countryCode && tutor.countryCode === request.countryCode) add(1, 'Same country')
+      if (tutor.verificationStatus === 'VERIFIED') add(1, 'Verified')
+      return { ...tutor, country: countryName(tutor.countryCode), activeAssignments: _count.assignments, reasons, score }
+    })
+    .sort((a, b) => b.score - a.score || a.activeAssignments - b.activeAssignments)
+    .slice(0, 20)
+}
+
+/**
+ * Removes a request from every list.
+ *
+ * A soft delete: assignments and payments still refer to the row. Any live
+ * assignment is released first so no tutor is left holding a hidden request.
+ */
+export async function deleteTutorRequest(id, req) {
+  return prisma.$transaction(async (tx) => {
+    const live = await tx.tutorAssignment.updateMany({
+      where: { activeRequestId: id },
+      data: { status: 'WITHDRAWN', activeRequestId: null },
+    })
+    const { count } = await tx.tutorRequest.updateMany({
+      where: { id, deletedAt: null },
+      data: { deletedAt: new Date() },
+    })
+    if (count > 0) await audit(req, 'REQUEST_DELETED', 'TutorRequest', id, { releasedAssignments: live.count }, tx)
+    return count > 0
+  })
 }

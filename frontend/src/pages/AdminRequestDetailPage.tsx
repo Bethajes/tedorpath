@@ -11,20 +11,14 @@ import {
 import { DetailRow, DetailSection } from '@/features/adminRequests/components/DetailSection'
 import { StatusBadge } from '@/features/adminRequests/components/StatusBadge'
 import {
-  ADMIN_STATUSES,
+  SETTABLE_STATUSES,
+  STATUS_LABELS,
   type AdminRequestDetail,
   type AdminStatus,
 } from '@/features/adminRequests/types'
+import { AssignmentPanel } from '@/features/admin/AssignmentPanel'
 import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/formatDate'
-
-const STATUS_LABELS: Record<AdminStatus, string> = {
-  NEW: 'New',
-  CONTACTED: 'Contacted',
-  IN_PROGRESS: 'In Progress',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-}
 
 const MAX_NOTES = 5000
 
@@ -37,7 +31,7 @@ export function AdminRequestDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
 
-  const [status, setStatus] = useState<AdminStatus>('NEW')
+  const [status, setStatus] = useState<AdminStatus>('PENDING')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -98,7 +92,8 @@ export function AdminRequestDetailPage() {
     setSavedAt(null)
     try {
       const updated = await updateAdminRequest(record.id, {
-        status,
+        // Sent only when changed, so saving a note never moves the request.
+        ...(status !== record.status ? { status } : {}),
         adminNotes: notes.trim() === '' ? null : notes,
       })
       if (!active.current) return
@@ -106,9 +101,9 @@ export function AdminRequestDetailPage() {
       setStatus(updated.status)
       setNotes(updated.adminNotes ?? '')
       setSavedAt(new Date().toLocaleTimeString('en-GB'))
-    } catch {
+    } catch (error) {
       if (!active.current) return
-      setSaveError('Unable to save your changes. Please try again.')
+      setSaveError(error instanceof ApiError && error.status === 409 ? error.message : 'Unable to save your changes. Please try again.')
     } finally {
       if (active.current) setSaving(false)
     }
@@ -237,7 +232,10 @@ export function AdminRequestDetailPage() {
               <DetailRow label="Subject" value={record.subject} />
               <DetailRow label="Education level" value={record.educationLevel} />
               <DetailRow label="Learning mode" value={record.learningMode} />
-              <DetailRow label="Location" value={record.location} />
+              <DetailRow label="Location" value={[record.location, record.city, record.country].filter(Boolean).join(', ') || null} />
+              {record.child ? (
+                <DetailRow label="For" value={[record.child.name, record.child.educationLevel, record.child.grade].filter(Boolean).join(', ')} />
+              ) : null}
               <DetailRow label="Preferred days" value={record.preferredDays} />
               <DetailRow label="Preferred time" value={record.preferredTime} />
               <DetailRow label="Budget" value={record.budget} />
@@ -246,6 +244,8 @@ export function AdminRequestDetailPage() {
               </div>
             </dl>
           </DetailSection>
+
+          <AssignmentPanel record={record} onChange={(next) => (setRecord(next), setStatus(next.status))} />
 
           <DetailSection
             title="Internal Admin Notes"
@@ -270,7 +270,7 @@ export function AdminRequestDetailPage() {
             </div>
           </DetailSection>
 
-          <DetailSection title="Update Status" description="Status changes are manual — nothing moves automatically.">
+          <DetailSection title="Update Status" description="The client is told when the status changes. Accepting and declining are done by the tutor.">
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="status-select" className="text-sm font-medium text-slate-800">
@@ -282,7 +282,10 @@ export function AdminRequestDetailPage() {
                   onChange={(event) => setStatus(event.target.value as AdminStatus)}
                   className="sm:w-56"
                 >
-                  {ADMIN_STATUSES.map((value) => (
+                  {(SETTABLE_STATUSES as readonly AdminStatus[]).includes(record.status) ? null : (
+                    <option value={record.status}>{STATUS_LABELS[record.status]}</option>
+                  )}
+                  {SETTABLE_STATUSES.map((value) => (
                     <option key={value} value={value}>
                       {STATUS_LABELS[value]}
                     </option>
@@ -316,7 +319,7 @@ export function AdminRequestDetailPage() {
               {confirmDelete ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 p-4">
                   <p className="text-sm font-medium text-red-900">
-                    Delete this request permanently? This cannot be undone.
+                    Delete this request? It disappears from every list, and any tutor assigned to it is released.
                   </p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <Button

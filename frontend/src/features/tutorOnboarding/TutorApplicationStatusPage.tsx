@@ -42,6 +42,7 @@ import { ApiError } from '@/lib/api'
 import { useAsyncData } from '@/lib/useAsyncData'
 import { formatDate } from '@/lib/formatDate'
 
+import { DocumentsPanel } from './components/DocumentsPanel'
 import { getMyTutorProfile } from './tutorOnboarding.api'
 import type { MyTutorProfile } from './tutorOnboarding.types'
 
@@ -125,7 +126,10 @@ export function TutorApplicationStatusPage() {
             </div>
           </Alert>
         ) : !profile ? null : (
-          <StatusContent profile={profile} />
+          <div className="space-y-6">
+            <StatusContent profile={profile} />
+            {profile.profileStatus === 'SUSPENDED' ? null : <DocumentsPanel />}
+          </div>
         )}
       </Container>
     </PageShell>
@@ -216,8 +220,8 @@ function PendingReviewState({ profile }: { profile: MyTutorProfile }) {
       <Panel>
         <h2 className="text-lg font-semibold text-ink-900">Send us your documents</h2>
         <p className="mt-2 text-ink-600">
-          To finish verifying your profile, please send the following over one of the contact
-          details below:
+          To finish verifying your profile, please add the following under Documents below. You
+          can also send them to us directly:
         </p>
         <ul className="mt-4 space-y-2.5">
           {REQUIRED_DOCUMENTS.map((document) => (
@@ -267,10 +271,14 @@ function ApprovedState({ profile }: { profile: MyTutorProfile }) {
       <ul className="mt-2 list-inside list-disc space-y-1.5 text-ink-700">
         <li>Open your public profile to check it reads the way you want.</li>
         <li>Keep your availability up to date so students know when to reach you.</li>
-        <li>Expect requests from students by email — reply to them directly.</li>
+        <li>When a request suits you, our team offers it under Assignments. Accept it to see the family's contact details.</li>
       </ul>
 
-      <Action to={`/tutors/${profile.id}`} label="View your public profile" />
+      <div className="flex flex-wrap gap-3">
+        <Action to={`/tutors/${profile.slug ?? profile.id}`} label="View your public profile" />
+        <Action to="/become-a-tutor" label="Edit profile" />
+        <Action to="/tutor/assignments" label="Assignments" />
+      </div>
     </Panel>
   )
 }

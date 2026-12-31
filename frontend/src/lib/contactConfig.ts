@@ -78,3 +78,16 @@ export function whatsappLink(number: string = whatsappNumber()): string | null {
 
   return `https://wa.me/${digits.replace(/^\+/, '')}`
 }
+
+/** Public contact address. Not shown when unset. */
+export const EMAIL_CONTACT = readEnv(import.meta.env.VITE_CONTACT_EMAIL)
+
+/** Only profiles that are configured with a full https address are linked. */
+export const SOCIAL_LINKS = (
+  [
+    ['Facebook', readEnv(import.meta.env.VITE_SOCIAL_FACEBOOK)],
+    ['Instagram', readEnv(import.meta.env.VITE_SOCIAL_INSTAGRAM)],
+    ['TikTok', readEnv(import.meta.env.VITE_SOCIAL_TIKTOK)],
+    ['LinkedIn', readEnv(import.meta.env.VITE_SOCIAL_LINKEDIN)],
+  ] as const
+).filter(([, url]) => url.startsWith('https://'))

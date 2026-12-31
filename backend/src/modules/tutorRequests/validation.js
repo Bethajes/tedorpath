@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { EDUCATION_LEVELS } from '../../lib/education.js'
+import { countryCode } from '../../lib/schemas.js'
 import { EMAIL_PATTERN, PHONE_PATTERN, TELEGRAM_PATTERN } from '../../lib/validators.js'
 
 /**
@@ -30,13 +32,7 @@ export const SUBJECTS = [
   'Other',
 ]
 
-export const EDUCATION_LEVELS = [
-  'Primary School',
-  'High School',
-  'University',
-  'Adult Learning',
-  'Other',
-]
+export { EDUCATION_LEVELS }
 
 export const LEARNING_MODES = ['Online', 'In-person', 'Either']
 
@@ -81,7 +77,8 @@ export const tutorRequestSchema = z
       .string({ required_error: 'Subject is required.' })
       .trim()
       .min(1, 'Subject is required.')
-      .refine((value) => SUBJECTS.includes(value), 'Subject is not a supported option.'),
+      // Whether it is one we offer is checked against the database.
+      .max(100, 'Subject is not a supported option.'),
 
     educationLevel: z
       .string({ required_error: 'Education level is required.' })
@@ -109,6 +106,9 @@ export const tutorRequestSchema = z
     preferredTime: optionalText(120).optional(),
     budget: optionalText(80).optional(),
     additionalInfo: optionalText(500).optional(),
+    countryCode,
+    city: optionalText(120).optional(),
+    childId: z.string().uuid('Choose a child from the list.').nullable().optional(),
 
     /**
      * Optional link to the TutorProfile the client picked in the directory.

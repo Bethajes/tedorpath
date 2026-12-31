@@ -38,6 +38,28 @@ function toApiPayload(data: Partial<OnboardingFormData>): Record<string, unknown
   if (data.education !== undefined) payload.education = data.education || null
   if (data.availability !== undefined) payload.availability = data.availability || null
 
+  for (const key of [
+    'countryCode',
+    'city',
+    'currency',
+    'contactPhone',
+    'qualificationLevel',
+    'gender',
+    'institution',
+    'fieldOfStudy',
+    'department',
+    'grade8Result',
+    'grade12Result',
+    'entranceExamResult',
+  ] as const) {
+    if (data[key] !== undefined) payload[key] = data[key] || null
+  }
+  if (data.availableDays !== undefined) payload.availableDays = data.availableDays
+  if (data.availableTimes !== undefined) payload.availableTimes = data.availableTimes
+  if (data.experienceYears !== undefined) {
+    payload.experienceYears = data.experienceYears === '' ? null : Number(data.experienceYears)
+  }
+
   if (data.hourlyRate !== undefined) {
     const parsed = parseFloat(data.hourlyRate)
     payload.hourlyRate = isNaN(parsed) ? null : parsed
@@ -138,3 +160,16 @@ export function uploadProfilePhoto(file: File): Promise<PhotoUploadResult> {
 export function deleteProfilePhoto(): Promise<{ profilePhotoUrl: null }> {
   return deleteJson<{ profilePhotoUrl: null }>(`${PROFILE_PATH}/photo`)
 }
+
+export interface TutorDocument {
+  id: string
+  kind: string
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED'
+  originalName: string
+  sizeBytes: number
+  reviewNote: string | null
+  createdAt: string
+}
+
+export const listDocuments = () => getJson<TutorDocument[]>(`${PROFILE_PATH}/documents`)
+export const deleteDocument = (id: string) => deleteJson<{ deleted: boolean }>(`${PROFILE_PATH}/documents/${id}`)

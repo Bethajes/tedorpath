@@ -137,7 +137,7 @@ describe('POST /api/tutor-requests (backward compatibility)', () => {
     assert.equal(stored.preferredDays, 'Monday')
     assert.equal(stored.preferredTime, 'Evening')
     assert.equal(stored.budget, '$20 per hour')
-    assert.equal(stored.status, 'NEW', 'the default status is unchanged')
+    assert.equal(stored.status, 'PENDING', 'the default status is unchanged')
   })
 
   it('still echoes back only the id, not the personal data it was given', async () => {

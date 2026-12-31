@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { EMAIL_PATTERN, PHONE_PATTERN, TELEGRAM_PATTERN } from '@/lib/validators'
-import { EDUCATION_LEVELS, LEARNING_MODES, SUBJECTS } from '@/types/tutorRequest'
+import { EDUCATION_LEVELS, LEARNING_MODES } from '@/types/tutorRequest'
 
 /** Optional free-text field: empty string is allowed, otherwise length-limited. */
 const optionalText = (max: number, label: string) =>
@@ -39,10 +39,8 @@ export const tutorRequestSchema = z.object({
     'Please enter a valid email address, or leave this field empty.',
   ),
 
-  subject: z
-    .enum(SUBJECTS, { message: 'Please choose the subject you need help with.' })
-    .or(z.literal(''))
-    .refine((value) => value !== '', 'Please choose the subject you need help with.'),
+  // The list comes from the API, which also has the final say on what is valid.
+  subject: z.string().min(1, 'Please choose the subject you need help with.'),
 
   educationLevel: z
     .enum(EDUCATION_LEVELS, { message: 'Please choose your education level.' })
@@ -65,6 +63,10 @@ export const tutorRequestSchema = z.object({
   preferredTime: optionalText(120, 'your preferred time'),
   budget: optionalText(80, 'your budget'),
   additionalInfo: optionalText(500, 'additional information'),
+  countryCode: z.string().optional(),
+  city: optionalText(120, 'your city').optional(),
+  /** One of the signed-in parent's children. */
+  childId: z.string().optional(),
 
   /**
    * The tutor the client chose from a profile, as a TutorProfile id.

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { Logo } from '@/components/brand/Logo'
 import { Container, PageShell } from '@/components/layout/PageShell'
@@ -21,6 +21,7 @@ import { RegisterForm } from '../components/RegisterForm'
 export function RegisterPage() {
   const { status, user, providers } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
 
   const googleEnabled = providers.includes('GOOGLE')
@@ -28,15 +29,17 @@ export function RegisterPage() {
   // The Google button is on this page too, so a failed attempt can land here.
   const providerError = authErrorMessage(searchParams.get('authError'))
 
-  const onSuccess = useCallback(
-    (_user: AuthUser) => {
-      navigate('/', { replace: true })
-    },
-    [navigate],
+  // Tutors go straight to their application; everyone else to where they were
+  // heading, or to their dashboard.
+  const from = (location.state as { from?: string } | null)?.from
+  const homeFor = useCallback(
+    (person: AuthUser) => (person.accountType === 'TUTOR' ? '/become-a-tutor' : (from ?? '/dashboard')),
+    [from],
   )
+  const onSuccess = useCallback((person: AuthUser) => navigate(homeFor(person), { replace: true }), [navigate, homeFor])
 
   if (status === 'authenticated' && user) {
-    return <Navigate to="/" replace />
+    return <Navigate to={homeFor(user)} replace />
   }
 
   return (
@@ -56,7 +59,7 @@ export function RegisterPage() {
             {providerError ? <Alert tone="error">{providerError}</Alert> : null}
             <SocialLoginButtons />
             {googleEnabled ? <AuthDivider /> : null}
-            <RegisterForm onSuccess={onSuccess} />
+            <RegisterForm onSuccess={onSuccess} accountType={searchParams.get('as') === 'tutor' ? 'TUTOR' : 'STUDENT'} />
           </div>
         </div>
 

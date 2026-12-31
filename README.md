@@ -1,68 +1,98 @@
 # Tedor Tutors
 
-Public website, tutor-request form, and a staff admin dashboard for managing
-incoming requests.
+A tutoring marketplace for Ethiopia and beyond. Students and parents find tutors
+or send a request, tutors apply and take on assignments, and administrators
+review, match and keep the books.
 
-- **Frontend** — Vite + React 19 + TypeScript + Tailwind CSS v4 + React Router
-- **Backend** — Node.js + Express 5
-- **Database** — PostgreSQL 16 with Prisma 7
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS 4, React Router
+- **Backend**: Node.js, Express 5, Zod
+- **Database**: PostgreSQL 16 with Prisma 7
 
----
-
-## Current stage
-
-| Area | Status |
+| Read this | For |
 | --- | --- |
-| Public website (home, about, contact, 404) | Done |
-| Client request form at `/request-tutor` | Done, with client-side validation |
-| `POST /api/tutor-requests` + PostgreSQL persistence | Done |
-| Admin dashboard (`/admin`) | Done, **development-only access** |
-| User accounts, sessions, sign-in / sign-up pages | Done, email + password |
-| Google sign-in | Built and tested, **switched off** until its redirect URI is registered |
-| Phone OTP, Telegram, password reset, email verification | Not started |
-| Tutor accounts, matching, payments, scheduling | Not started |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Putting it online, HTTPS, updates, backups |
+| [docs/SEO.md](docs/SEO.md) | Search Console, Bing, sitemap, monitoring |
+| [docs/AUDIT.md](docs/AUDIT.md) | What was found in the original code and what was done |
+| [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) | What is built, tested and still open |
 
-Full working flow today:
+## Run it on your computer
 
-```
-Client submits form  ->  POST /api/tutor-requests  ->  validated  ->  PostgreSQL
-Admin opens /admin   ->  sees it as NEW  ->  changes status  ->  adds internal notes
-Visitor signs up     ->  POST /api/auth/register  ->  user + credentials account
-                      ->  session row  ->  HttpOnly cookie  ->  navbar shows their name
-Visitor signs in     ->  POST /api/auth/login  ->  same cookie  ->  GET /api/auth/me works
-Visitor signs out    ->  POST /api/auth/logout  ->  session revoked  ->  cookie cleared
+You need Node.js 20.19 or newer (22 recommended) and PostgreSQL 16.
+
+**1. Create the database**
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE tedorpath LOGIN PASSWORD 'choose-a-password';"
+sudo -u postgres psql -c "CREATE DATABASE tedorpath OWNER tedorpath;"
 ```
 
-### Authentication
+**2. Start the backend**
 
-Real user authentication, separate from the admin token:
+```bash
+cd backend
+cp .env.example .env        # then put your password in DATABASE_URL
+npm install
+npm run setup               # applies the database migrations
+npm run db:seed:base        # subjects and starter FAQs
+npm run db:seed             # optional: demo tutors, refuses to run in production
+npm run admin:create -- --email you@example.com --name "Your Name"
+npm run dev                 # http://localhost:4000
+```
 
-- **One account, many sign-in methods.** `User` is the person; `Account` rows
-  are the ways they prove who they are (`CREDENTIALS` today, `GOOGLE`,
-  `PHONE`, `TELEGRAM` later). Signing in with a second provider reaches the
-  same user rather than creating a second one.
-- **Passwords** are hashed with Argon2id (OWASP parameters, 19 MiB / 2 passes /
-  1 lane). The plaintext never leaves the request, and no response can carry a
-  hash — user rows are read through an explicit allow-list of columns.
-- **Sessions are opaque.** The browser holds a 256-bit random token in an
-  HttpOnly, `SameSite=Lax` cookie (`Secure` in production); the database stores
-  only its SHA-256 digest, so a database leak cannot be replayed as a login.
-  Signing out revokes the row rather than deleting it.
-- **No token in browser storage.** Nothing is written to `localStorage` or
-  `sessionStorage`, so there is nothing for a cross-site script to read.
-- **Roles are never accepted from input.** Public registration can only ever
-  produce a `CLIENT`; the schemas reject unknown keys, so a `role` in the body
-  is refused outright rather than quietly ignored.
-- **Sign-in failures are indistinguishable**: the same code, message and status
-  whether the address is unknown, the password is wrong, or the account has no
-  password — and the unknown-address path still pays for a hash comparison so
-  the response time does not give it away.
-- **The admin dashboard is untouched.** It keeps its own shared-token guard, and
-  a normal user's session cookie does not open it.
-- A signed-in visitor's tutor request is linked to their account, but signing in
-  is never required to ask for a tutor.
+**3. Start the frontend** in a second terminal
 
-### Google sign-in
+```bash
+cd frontend
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Sign in at `/login` with the administrator you created. You land on `/admin`.
+
+To see the site as search engines do, build the frontend and let the backend
+serve it: `npm run build` in `frontend`, then in `backend` run
+`FRONTEND_DIST=../frontend/dist npm start` and open http://localhost:4000.
+
+## Who can do what
+
+Permissions are enforced by the API. The frontend only hides what would fail.
+
+| | Can |
+| --- | --- |
+| Visitor | Search tutors, read public pages, send a request or a message |
+| Student, parent | Follow their own requests, manage their children, pay when online payment is on |
+| Tutor | Edit their profile, keep private documents, answer assignments offered to them, ask for withdrawals |
+| Administrator | Review tutors, match requests, manage accounts, money and content, read the audit log |
+
+`accountType` (student, parent, tutor) is what people say about themselves and
+grants nothing. `role` (`CLIENT`, `TUTOR`, `ADMIN`) is what the API checks. It is
+only ever changed by approving a tutor, by another administrator, or by
+`npm run admin:create`.
+
+## How a request moves
+
+```
+PENDING > REVIEWING > MATCHING > TUTOR_ASSIGNED > ACCEPTED > IN_PROGRESS > COMPLETED
+                         ^______________|  tutor declines          CANCELLED from any live state
+```
+
+`TUTOR_ASSIGNED` and `ACCEPTED` cannot be set by hand: they follow from offering
+the request to a tutor and from that tutor accepting. A tutor sees the family's
+phone number and address only after accepting. The rules are in
+`backend/src/modules/requests/workflow.js`.
+
+## Money
+
+The ledger only grows. The database refuses to change or delete an entry, and a
+mistake is corrected with a reversal. Amounts are exact decimals, kept in the
+currency they happened in, and different currencies are never added together.
+
+Online payment uses Chapa and stays off until `CHAPA_SECRET_KEY` is set. A
+payment is recorded only after the server has asked Chapa and the amount and
+currency match. Withdrawals are recorded, not sent: staff transfer the money
+themselves and then mark it as paid.
+
+## Google sign-in
 
 The authorization-code flow with PKCE, driven entirely by the API. The button
 on `/login` and `/register` is a plain link to `/api/auth/google`; the browser
@@ -131,282 +161,35 @@ the command again. If Google accepts it but refuses a particular account, the
 app is still in the **Testing** publishing status and that account has to be
 listed under *OAuth consent screen → Test users*.
 
-Not built yet, deliberately: phone OTP, Telegram, password reset, email
-verification, and any client/tutor area to protect.
-
----
-
-## Prerequisites
-
-- **Node.js 20.19+** (this project is developed on 22). Prisma 7 requires it, and
-  so does the Argon2 native module the API hashes passwords with — on Node 18
-  `npm test` crashes rather than reporting a failure.
-- **npm 10+**
-- **PostgreSQL 16** running locally
-
-Check them:
-
-```bash
-node -v
-npm -v
-pg_isready          # expect: accepting connections
-```
-
-If PostgreSQL is not installed, install it and start the service first
-(`sudo systemctl start postgresql` on Linux).
-
----
-
-## 1. Create the database (one time)
-
-The app uses its own database and its own role — not `postgres` — so it cannot
-accidentally touch your other databases.
-
-```bash
-# If your PostgreSQL allows local admin access without sudo:
-psql -U postgres -c "CREATE ROLE tedorpath LOGIN PASSWORD 'choose-a-password';"
-psql -U postgres -c "CREATE DATABASE tedorpath OWNER tedorpath;"
-
-# Otherwise run the same statements as the postgres system user:
-sudo -u postgres psql -c "CREATE ROLE tedorpath LOGIN PASSWORD 'choose-a-password';"
-sudo -u postgres psql -c "CREATE DATABASE tedorpath OWNER TO tedorpath;"
-```
-
-Already created? `CREATE DATABASE` and `CREATE ROLE` will simply report that
-they exist — that is fine.
-
-Pick your own password and put it in `backend/.env` (step 2).
-
----
-
-## 2. Backend
-
-```bash
-cd backend
-cp .env.example .env
-```
-
-Edit `.env` and set your database password:
-
-```dotenv
-DATABASE_URL="postgresql://tedorpath:your-password@127.0.0.1:5432/tedorpath?schema=public"
-PORT=4000
-CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
-ADMIN_API_TOKEN="a-long-random-string"
-```
-
-Generate an admin token:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
-```
-
-Then install, set up the database and start:
-
-```bash
-npm install        # also runs `prisma generate` automatically
-npm run setup      # prisma generate + apply migrations
-npm run dev        # http://localhost:4000
-```
-
-Check it is alive:
-
-```bash
-curl http://localhost:4000/api/health
-# {"success":true,"data":{"status":"ok"}}
-```
-
----
-
-## 3. Frontend
-
-In a second terminal:
-
-```bash
-cd frontend
-cp .env.example .env.local
-npm install
-npm run dev        # http://localhost:5173
-```
-
-Open **http://localhost:5173**.
-
-You do **not** need to set `VITE_API_URL` in development: the Vite dev server
-proxies `/api/*` to the backend, so the browser only makes same-origin requests
-and CORS is not involved.
-
-> The dev server polls for file changes instead of using the OS `inotify`
-> limits, because editors and AI tools can easily exhaust them on a shared
-> machine (this is why hot reload is a moment slower here). If you have raised
-> the host limit and want native watching back, start the server with
-> `VITE_USE_POLLING=false npm run dev`.
-
----
-
-## 4. Use the admin dashboard
-
-1. Go to **http://localhost:5173/admin/login**
-2. Paste the `ADMIN_API_TOKEN` value from `backend/.env`
-3. You land on the dashboard: totals per status plus the 5 most recent requests
-4. **Tutor Requests** — search by name/phone/email/subject, filter by status,
-   page through results
-5. Open a request to read the full submission, change its status and write
-   internal notes, or delete it (with confirmation)
-
-> ### The admin area is development-only
->
-> There is **no authentication system** in this project yet. Access is a single
-> shared token: no users, no roles, no sessions, no expiry, and anyone holding
-> the token has full access to all client personal data.
->
-> The backend refuses to start in production unless `ADMIN_API_TOKEN` is set, and
-> every `/api/admin` request is rejected without a valid token. That is a
-> boundary, **not** authentication. Replace `backend/src/middleware/adminAuth.js`
-> with real staff authentication before deploying publicly. Everything else in
-> the admin module can stay as it is.
-
----
-
 ## Project layout
 
 ```
 backend/
-  prisma/schema.prisma              User/Account/Session + TutorRequest models
-  prisma/migrations/                applied migrations
-  prisma7.config.ts                 Prisma 7 config (connection URL lives here)
-  src/app.js                        Express app, CORS, error handling
-  src/config/env.js                 environment access
-  src/lib/prisma.js                 Prisma client + pool
-  src/lib/validators.js             shared input patterns
-  src/middleware/adminAuth.js       admin guard (dev-only token)
-  src/modules/auth/                 register/login/logout/me, sessions, Argon2id, Google OAuth
-  src/modules/tutorRequests/        public submission endpoint
-  src/modules/adminRequests/        admin read/update/delete endpoints
-  src/routes/health.js              GET /api/health
-  tests/                            API tests (node:test)
-
-frontend/
-  public/brand/tedor-mark.svg       the logo artwork (single source of truth)
-  public/favicon.svg                favicon, mirrors the mark
-  src/app/                          router, public/admin page maps, admin guard
-  src/components/brand/Logo.tsx     logo + wordmark component
-  src/components/ui/                Button, Input, Select, Textarea, Field, Card, Alert
-  src/components/layout/            public Navbar/Footer/PageShell, admin AdminShell
-  src/components/home/              homepage sections + subject catalogue
-  src/features/tutorRequest/        public form, Zod schema, API call
-  src/features/auth/                auth store, provider, guard, sign-in/up pages
-  src/features/adminRequests/       admin API, types, components
-  src/pages/                        all route components
-  src/lib/                          api client, query helpers, hooks
+  prisma/            schema, migrations and seeds
+  scripts/           admin:create, auth:check
+  src/lib/           shared helpers: storage, mail, notifications, audit
+  src/middleware/    administrator check, rate limits, origin check
+  src/modules/       one folder per area; seo/ renders pages for search engines
+  tests/             run against a real PostgreSQL database
+frontend/src/
+  app/               routes and page metadata
+  components/        shared building blocks and homepage sections
+  features/          one folder per area, matching the backend
+docs/  scripts/      guides, backup and restore
 ```
 
-### Brand
-
-The logo is a real asset at `frontend/public/brand/tedor-mark.svg` and is
-referenced through `LOGO_SRC` in `src/components/brand/Logo.tsx`. To swap in
-official artwork, replace that one file — no component needs to change. The
-colours in the mark (`#1E96E8`, `#F5801F`) are mirrored by the `brand-*` and
-`accent-*` ramps in `src/index.css`.
-
-The homepage discovery panel and the subject cards are **discovery UI, not a
-matching engine**. They carry the visitor's choices to `/request-tutor` as
-`?subject=&level=&mode=`, where they become the form's starting values. Any
-value that is not one of the accepted `SUBJECTS` / `EDUCATION_LEVELS` /
-`LEARNING_MODES` entries is ignored, so a hand-edited URL cannot put the form
-into an invalid state.
-
----
-
-## API
-
-### Public
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/api/health` | Liveness check |
-| `POST` | `/api/tutor-requests` | Submit a request. `201` returns `{ id }` |
-
-### Authentication
-
-Sessions travel in the `tedor_session` cookie (`HttpOnly`, `SameSite=Lax`,
-`Secure` in production). The browser never has to hold the token, so these
-endpoints work with plain `credentials: 'include'` and a cross-origin request
-only works from an allow-listed `CORS_ORIGINS` entry.
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| `POST` | `/api/auth/register` | Creates a `CLIENT`. `201` returns the user and sets the cookie |
-| `POST` | `/api/auth/login` | Sets the cookie. `401` is deliberately vague |
-| `POST` | `/api/auth/logout` | Revokes the session, clears the cookie. Always `200` |
-| `GET` | `/api/auth/me` | The signed-in user, or `401` |
-| `GET` | `/api/auth/providers` | Which sign-in methods are on offer, e.g. `{ providers: ["GOOGLE"] }` |
-| `GET` | `/api/auth/google` | `302` to Google. Starts the OAuth flow |
-| `GET` | `/api/auth/google/callback` | Google calls this. `302` back to the website with the session cookie |
-
-### Admin (all require `Authorization: Bearer <ADMIN_API_TOKEN>`)
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/api/admin/stats` | Counts per status |
-| `GET` | `/api/admin/tutor-requests` | `?page&limit&status&q`, newest first, `limit` max 100 |
-| `GET` | `/api/admin/tutor-requests/:id` | Full record including internal notes |
-| `PATCH` | `/api/admin/tutor-requests/:id` | **Only** `status` and `adminNotes` |
-| `DELETE` | `/api/admin/tutor-requests/:id` | Permanent |
-
-The PATCH endpoint rejects any attempt to change what the client submitted, so
-the stored record always reflects the original request.
-
----
+A new public page needs two things: a route in `frontend/src/app/router.tsx` and
+a description in `backend/src/modules/seo/pages.js`.
 
 ## Tests
 
 ```bash
-cd backend  && npm test     # auth + admin API tests against a real app + real database
-cd frontend && npm test     # auth, admin and homepage UI tests (vitest + Testing Library)
+cd backend && npm test      # uses DATABASE_URL: point it at a database you can fill with test data
+cd frontend && npm test
 ```
 
-Backend tests create and clean up their own records. They need `ADMIN_API_TOKEN`
-in `backend/.env` and a working database.
-
-Other checks:
-
-```bash
-cd frontend && npx tsc -b --force   # types
-cd frontend && npm run lint         # lint
-cd frontend && npm run build        # production build
-cd backend  && npm run db:status    # migration status
-```
-
----
-
-## Environment variables
-
-**Backend** (`backend/.env`, never committed)
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | yes | PostgreSQL connection string |
-| `PORT` | no (4000) | API port |
-| `CORS_ORIGINS` | yes | Comma-separated allowed browser origins |
-| `ADMIN_API_TOKEN` | yes in production | Shared admin token |
-| `SESSION_TTL_DAYS` | no (30) | Lifetime of a sign-in session |
-| `GOOGLE_CLIENT_ID` | to enable Google | OAuth client id |
-| `GOOGLE_CLIENT_SECRET` | no | OAuth client secret (confidential clients) |
-| `GOOGLE_REDIRECT_URI` | no | OAuth callback URL |
-| `FRONTEND_URL` | no | Where sign-in sends the browser |
-| `NODE_ENV` | no | `production` enables the admin safety checks |
-
-**Frontend** (`frontend/.env.local`)
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `VITE_DEV_API_TARGET` | no | Where the dev server proxies `/api` (default `http://localhost:4000`) |
-| `VITE_API_URL` | no | Absolute API URL. Leave unset in development; set in production if the API is on another host |
-
-Never put a secret in a `VITE_*` variable — everything prefixed `VITE_` is
-inlined into the browser bundle and is public.
-
----
+**Never run the backend tests against real data.** They create accounts, ledger
+and audit rows, and the last two cannot be deleted.
 
 ## Troubleshooting
 
@@ -435,20 +218,7 @@ echo 'fs.inotify.max_user_watches=524288' | sudo tee /etc/sysctl.d/99-inotify.co
 sudo sysctl --system
 ```
 
-Check current usage before blaming this project:
-
-```bash
-grep -h "^inotify wd:" /proc/*/fdinfo/* 2>/dev/null | wc -l
-cat /proc/sys/fs/inotify/max_user_watches
-```
-
-On this machine a single AI editor process held ~46,000 of the 65,536 watches,
-so the limit was nearly full before any of this project's dev servers started.
-
-**Admin page shows "Unable to load tutor requests"**
-Usually a missing or wrong `ADMIN_API_TOKEN`. Sign out and re-enter it. If the
-token changed, restart the backend.
-
-**Admin returns 401 immediately after signing in**
-The token in `backend/.env` is not the one you pasted. The `/api/admin` guard
-always applies, in development too.
+**`/admin` says the area is for administrators**
+You are signed in, but that account is not an administrator. Run
+`npm run admin:create -- --email YOUR-EMAIL` in `backend/`. An existing account is
+promoted and keeps its password.

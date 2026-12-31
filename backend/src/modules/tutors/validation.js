@@ -51,6 +51,27 @@ export const listTutorsQuerySchema = z.object({
     .transform((v) => (v !== undefined && v !== '' ? parseFloat(v) : undefined))
     .pipe(z.number().min(0).optional()),
 
+  /** ISO code (ET) or URL slug (ethiopia) */
+  country: z.string().trim().max(80).optional(),
+  city: z.string().trim().max(120).optional(),
+  /** Currency the price range is in */
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional().or(z.literal('').transform(() => undefined)),
+  /** Comma-separated, any of */
+  qualification: z
+    .string()
+    .optional()
+    .transform((v) => v?.split(',').map((s) => s.trim()).filter(Boolean))
+    .pipe(z.array(z.enum(['HIGH_SCHOOL', 'DIPLOMA', 'BACHELOR', 'MASTER', 'DOCTORATE'])).optional()),
+  minExperience: z
+    .string()
+    .optional()
+    .transform((v) => (v !== undefined && v !== '' ? Number(v) : undefined))
+    .pipe(z.number().int().min(0).max(80).optional()),
+  verified: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
+  gender: z.enum(['FEMALE', 'MALE']).optional(),
+  day: z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']).optional(),
+  time: z.enum(['MORNING', 'AFTERNOON', 'EVENING']).optional(),
+
   /** Sort order */
   sort: z.enum(['recommended', 'price_asc', 'price_desc', 'newest']).default('recommended'),
 

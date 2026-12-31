@@ -253,12 +253,13 @@ export const DEMO_TESTIMONIALS: Testimonial[] = [
 ]
 
 /**
- * What the section renders today.
+ * What the section renders today: real testimonials only. There are none yet,
+ * so the section does not appear. Demo entries are kept for the component's tests.
  *
  * Renamed rather than deleted when the API lands: point the import at the fetch
  * and this becomes the only line that changes.
  */
-export const TESTIMONIALS: Testimonial[] = DEMO_TESTIMONIALS
+export const TESTIMONIALS: Testimonial[] = DEMO_TESTIMONIALS.filter((entry) => !entry.isDemo)
 
 /**
  * Split one list into two rows that travel in opposite directions.

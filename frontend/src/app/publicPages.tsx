@@ -26,9 +26,13 @@ export const RequestTutorPage = lazy(() =>
 
 export const AboutPage = lazy(() => import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })))
 
-export const ContactPage = lazy(() =>
-  import('@/pages/ContactPage').then((m) => ({ default: m.ContactPage })),
-)
+const content = () => import('@/features/content/PublicPages')
+export const ContactPage = lazy(() => content().then((m) => ({ default: m.ContactPage })))
+export const FaqPage = lazy(() => content().then((m) => ({ default: m.FaqPage })))
+export const ServicesPage = lazy(() => content().then((m) => ({ default: m.ServicesPage })))
+export const SubjectsPage = lazy(() => content().then((m) => ({ default: m.SubjectsPage })))
+export const ArticlesPage = lazy(() => content().then((m) => ({ default: m.ArticlesPage })))
+export const ArticlePage = lazy(() => content().then((m) => ({ default: m.ArticlePage })))
 
 export const NotFoundPage = lazy(() =>
   import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
@@ -48,8 +52,40 @@ export const TutorDirectoryPage = lazy(() =>
   import('@/features/tutors/TutorDirectoryPage').then((m) => ({ default: m.TutorDirectoryPage })),
 )
 
-export const TutorProfilePage = lazy(() =>
-  import('@/features/tutorProfile/TutorProfilePage').then((m) => ({ default: m.TutorProfilePage })),
+const landing = () => import('@/features/discovery/LandingPages')
+export const TutorOrCountryPage = lazy(() => landing().then((m) => ({ default: m.TutorOrCountryPage })))
+export const CityPage = lazy(() => landing().then((m) => ({ default: m.CityPage })))
+export const SubjectPage = lazy(() => landing().then((m) => ({ default: m.SubjectPage })))
+export const OnlineTutoringPage = lazy(() => landing().then((m) => ({ default: m.OnlineTutoringPage })))
+
+const recovery = () => import('@/features/auth/pages/RecoveryPages')
+export const ForgotPasswordPage = lazy(() => recovery().then((m) => ({ default: m.ForgotPasswordPage })))
+export const ResetPasswordPage = lazy(() => recovery().then((m) => ({ default: m.ResetPasswordPage })))
+export const VerifyEmailPage = lazy(() => recovery().then((m) => ({ default: m.VerifyEmailPage })))
+
+export const DashboardPage = lazy(() =>
+  import('@/features/account/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+)
+export const RequestDetailPage = lazy(() =>
+  import('@/features/account/RequestDetailPage').then((m) => ({ default: m.RequestDetailPage })),
+)
+export const ChildrenPage = lazy(() =>
+  import('@/features/account/ChildrenPage').then((m) => ({ default: m.ChildrenPage })),
+)
+export const NotificationsPage = lazy(() =>
+  import('@/features/account/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+)
+export const SettingsPage = lazy(() =>
+  import('@/features/account/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+)
+export const AssignmentsPage = lazy(() =>
+  import('@/features/assignments/AssignmentsPage').then((m) => ({ default: m.AssignmentsPage })),
+)
+export const AssignmentDetailPage = lazy(() =>
+  import('@/features/assignments/AssignmentDetailPage').then((m) => ({ default: m.AssignmentDetailPage })),
+)
+export const EarningsPage = lazy(() =>
+  import('@/features/assignments/EarningsPage').then((m) => ({ default: m.EarningsPage })),
 )
 
 export const TutorOnboardingPage = lazy(() =>

@@ -89,6 +89,8 @@ function requestOrigin(req) {
  */
 export function resolveRedirectUri(req) {
   if (env.googleRedirectUri) return env.googleRedirectUri
+  // Production never derives its own address from request headers.
+  if (env.isProduction) return `${env.siteUrl}/api/auth/google/callback`
   return `${requestOrigin(req)}/api/auth/google/callback`
 }
 
@@ -101,6 +103,7 @@ export function resolveRedirectUri(req) {
  * really is), then `FRONTEND_URL`, then the first allowed CORS origin.
  */
 export function resolveAppUrl(req) {
+  if (env.isProduction) return env.siteUrl
   if (req.get('x-forwarded-host')) return requestOrigin(req)
   if (env.frontendUrl) return env.frontendUrl
   const [firstOrigin] = env.corsOrigins

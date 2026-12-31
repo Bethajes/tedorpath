@@ -45,7 +45,7 @@ const REASONS: TrustReason[] = [
   {
     title: 'Flexible learning',
     description:
-      'Learn online or in person depending on where you are and what suits you. Most tutoring happens online, in English.',
+      'Learn online or in person depending on where you are and what suits you.',
     icon: (
       <>
         <rect x="3" y="4.5" width="18" height="12" rx="2" />

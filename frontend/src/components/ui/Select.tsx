@@ -16,7 +16,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     <select
       ref={ref}
       aria-invalid={invalid || undefined}
-      className={cn(controlClassName(invalid), 'appearance-none pr-9', className)}
+      className={cn(controlClassName(invalid), 'select-chevron appearance-none pr-10', className)}
       {...props}
     >
       {children}

@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+import { countryCode, currencyCode } from '../../lib/schemas.js'
+import { PHONE_PATTERN } from '../../lib/validators.js'
+
 /**
  * Validation for tutor profile management endpoints.
  *
@@ -24,14 +27,10 @@ export const TEACHING_MODES = ['ONLINE', 'IN_PERSON', 'BOTH']
  */
 const UPLOAD_URL_PREFIX = '/api/uploads'
 
-// Education levels from existing constant (must match frontend/backend)
-export const EDUCATION_LEVELS = [
-  'Primary School',
-  'High School',
-  'University',
-  'Adult Learning',
-  'Other',
-]
+export { EDUCATION_LEVELS } from '../../lib/education.js'
+import { EDUCATION_LEVELS } from '../../lib/education.js'
+
+export const QUALIFICATION_LEVELS = ['HIGH_SCHOOL', 'DIPLOMA', 'BACHELOR', 'MASTER', 'DOCTORATE']
 
 // Helper for optional text fields: trimmed, max length, transforms empty to null.
 //
@@ -64,7 +63,7 @@ const decimalField = () =>
   z
     .number()
     .min(0, 'Hourly rate cannot be negative.')
-    .max(9999.99, 'Hourly rate cannot exceed 9999.99.')
+    .max(99999.99, 'Hourly rate cannot exceed 99999.99.')
     .nullable()
     .optional()
 
@@ -112,7 +111,22 @@ export const createTutorProfileSchema = z
     hourlyRate: decimalField(),
     experience: optionalText(2000),
     education: optionalText(2000),
-    subjectIds: z.array(z.string().uuid()).optional(),
+    subjectIds: z.array(z.string().uuid()).max(20, 'Choose up to 20 subjects.').optional(),
+    countryCode,
+    city: optionalText(120),
+    currency: currencyCode.nullable().optional(),
+    experienceYears: z.number().int('Use whole years.').min(0).max(70).nullable().optional(),
+    qualificationLevel: z.enum(QUALIFICATION_LEVELS).nullable().optional(),
+    gender: z.enum(['FEMALE', 'MALE']).nullable().optional(),
+    availableDays: z.array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'])).max(7).optional(),
+    availableTimes: z.array(z.enum(['MORNING', 'AFTERNOON', 'EVENING'])).max(3).optional(),
+    institution: optionalText(160),
+    fieldOfStudy: optionalText(160),
+    department: optionalText(160),
+    contactPhone: optionalText(20).refine((v) => !v || PHONE_PATTERN.test(v), 'Enter a valid phone number.'),
+    grade8Result: optionalText(60),
+    grade12Result: optionalText(60),
+    entranceExamResult: optionalText(60),
   })
   .strict()
 
@@ -141,7 +155,22 @@ export const updateTutorProfileSchema = z
     hourlyRate: decimalField(),
     experience: optionalText(2000),
     education: optionalText(2000),
-    subjectIds: z.array(z.string().uuid()).optional(),
+    subjectIds: z.array(z.string().uuid()).max(20, 'Choose up to 20 subjects.').optional(),
+    countryCode,
+    city: optionalText(120),
+    currency: currencyCode.nullable().optional(),
+    experienceYears: z.number().int('Use whole years.').min(0).max(70).nullable().optional(),
+    qualificationLevel: z.enum(QUALIFICATION_LEVELS).nullable().optional(),
+    gender: z.enum(['FEMALE', 'MALE']).nullable().optional(),
+    availableDays: z.array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'])).max(7).optional(),
+    availableTimes: z.array(z.enum(['MORNING', 'AFTERNOON', 'EVENING'])).max(3).optional(),
+    institution: optionalText(160),
+    fieldOfStudy: optionalText(160),
+    department: optionalText(160),
+    contactPhone: optionalText(20).refine((v) => !v || PHONE_PATTERN.test(v), 'Enter a valid phone number.'),
+    grade8Result: optionalText(60),
+    grade12Result: optionalText(60),
+    entranceExamResult: optionalText(60),
   })
   .strict()
 
@@ -200,6 +229,11 @@ export function validateProfileCompleteness(profile) {
   if (!profile.bio) missingFields.push('bio')
   if (!profile.teachingMode) missingFields.push('teachingMode')
   if (profile.hourlyRate === null || profile.hourlyRate === undefined) missingFields.push('hourlyRate')
+  // A rate without a currency means nothing to a visitor from another country.
+  if (!profile.currency) missingFields.push('currency')
+  if (!profile.countryCode) missingFields.push('countryCode')
+  if (!profile.city) missingFields.push('city')
+  if (!profile.contactPhone) missingFields.push('contactPhone')
   
   // At least one subject required
   if (!profile.subjects || profile.subjects.length === 0) missingFields.push('subjects')

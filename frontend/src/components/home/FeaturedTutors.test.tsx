@@ -3,6 +3,8 @@ import fc from 'fast-check'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TUTOR_FIELDS, TUTOR_FIELD_ARBITRARIES } from '@/test/tutorFields'
+
 import { FeaturedTutors } from './FeaturedTutors'
 import type { TutorCardDTO, TutorListResponse } from '@/features/tutors/tutors.types'
 
@@ -36,6 +38,7 @@ function makeTutor(overrides: Partial<TutorCardDTO> = {}): TutorCardDTO {
     location: 'Addis Ababa',
     hourlyRate: 50,
     studentLevels: ['High School'],
+    ...TUTOR_FIELDS,
     languages: ['English'],
     subjects: [{ id: 'sub-1', name: 'Mathematics', slug: 'mathematics' }],
     createdAt: '2026-09-01T00:00:00.000Z',
@@ -122,6 +125,7 @@ const tutorArbitrary: fc.Arbitrary<TutorCardDTO> = fc.record({
   location: fc.constant('Addis Ababa'),
   hourlyRate: fc.integer({ min: 1, max: 200 }),
   studentLevels: fc.constant(['High School']),
+  ...TUTOR_FIELD_ARBITRARIES,
   languages: fc.constant(['English']),
   subjects: fc.constant([]),
   createdAt: fc.constant('2026-09-01T00:00:00.000Z'),
@@ -218,7 +222,7 @@ describe('FeaturedTutors — Property 3: featured tutors match the API response'
           .filter((href): href is string => href !== null)
 
         for (const item of items) {
-          expect(hrefs).toContain(`/tutors/${item.id}`)
+          expect(hrefs).toContain(`/tutors/${item.slug}`)
         }
 
         unmount()

@@ -372,9 +372,9 @@ describe('Property 2: Applied filters are satisfied by every returned profile', 
           assert.equal(status, 200)
 
           for (const item of body.data.items) {
-            assert.equal(
-              item.teachingMode,
-              mode,
+            // A tutor who offers both also satisfies a search for either.
+            assert.ok(
+              item.teachingMode === mode || item.teachingMode === 'BOTH',
               `Item ${item.id} has teachingMode=${item.teachingMode}, expected ${mode}`,
             )
           }
@@ -547,7 +547,9 @@ describe('Property 4: Sorting order invariant', () => {
     // Non-null rates must be in ascending order
     for (let i = 0; i < withRate.length - 1; i++) {
       assert.ok(
-        withRate[i].hourlyRate <= withRate[i + 1].hourlyRate,
+        // Amounts in different currencies have no order between them.
+        withRate[i].currency !== withRate[i + 1].currency ||
+          withRate[i].hourlyRate <= withRate[i + 1].hourlyRate,
         `price_asc: items[${i}].hourlyRate (${withRate[i].hourlyRate}) > items[${i + 1}].hourlyRate (${withRate[i + 1].hourlyRate})`,
       )
     }
@@ -577,7 +579,9 @@ describe('Property 4: Sorting order invariant', () => {
 
     for (let i = 0; i < withRate.length - 1; i++) {
       assert.ok(
-        withRate[i].hourlyRate >= withRate[i + 1].hourlyRate,
+        // Amounts in different currencies have no order between them.
+        withRate[i].currency !== withRate[i + 1].currency ||
+          withRate[i].hourlyRate >= withRate[i + 1].hourlyRate,
         `price_desc: items[${i}].hourlyRate (${withRate[i].hourlyRate}) < items[${i + 1}].hourlyRate (${withRate[i + 1].hourlyRate})`,
       )
     }

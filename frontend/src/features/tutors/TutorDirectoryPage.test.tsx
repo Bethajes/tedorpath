@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TUTOR_FIELDS } from '@/test/tutorFields'
+
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { resetAuthState } from '@/features/auth/authStore'
 import { TutorDirectoryPage } from './TutorDirectoryPage'
@@ -41,6 +43,7 @@ function makeTutor(overrides: Partial<TutorCardDTO> = {}): TutorCardDTO {
     location: 'Addis Ababa',
     hourlyRate: 50,
     studentLevels: ['High School'],
+    ...TUTOR_FIELDS,
     languages: ['English', 'Amharic'],
     subjects: [{ id: 'sub-1', name: 'Mathematics', slug: 'mathematics' }],
     createdAt: '2026-09-01T00:00:00.000Z',
@@ -87,6 +90,9 @@ function stubApi(items: TutorCardDTO[], paginationOverrides: Partial<TutorListRe
     }
     if (url.pathname === '/api/auth/providers') {
       return Promise.resolve(ok({ providers: [] }))
+    }
+    if (url.pathname === '/api/subjects') {
+      return Promise.resolve(ok([{ slug: 'mathematics', name: 'Mathematics' }]))
     }
     // Tutor directory
     return Promise.resolve(ok(makeListResponse(items, paginationOverrides)))
@@ -229,7 +235,8 @@ describe('filter panel (Requirement 8.4)', () => {
     stubApi([])
     renderPage()
 
-    const subjectSelect = await screen.findByRole('combobox', { name: /filter by subject/i })
+    await screen.findByRole('option', { name: 'Mathematics' })
+    const subjectSelect = await screen.findByRole('combobox', { name: 'Subject' })
     await userEvent.selectOptions(subjectSelect, 'mathematics')
 
     await waitFor(() => {
@@ -242,7 +249,7 @@ describe('filter panel (Requirement 8.4)', () => {
     stubApi([])
     renderPage()
 
-    const modeSelect = await screen.findByRole('combobox', { name: /filter by teaching mode/i })
+    const modeSelect = await screen.findByRole('combobox', { name: 'Teaching mode' })
     await userEvent.selectOptions(modeSelect, 'ONLINE')
 
     await waitFor(() => {

@@ -15,6 +15,7 @@ import type {
   TutorDetailDTO,
   TutorFilters,
   TutorListResponse,
+  TutorPlace,
 } from './tutors.types'
 
 import {
@@ -74,6 +75,16 @@ export function buildTutorSearchParams(
   setIfPresent(query, 'language', filters.language)
   setIfNumber(query, 'minRate', filters.minRate)
   setIfNumber(query, 'maxRate', filters.maxRate)
+  // A price range means nothing without its currency, so they travel together.
+  setIfPresent(query, 'currency', filters.currency)
+  setIfPresent(query, 'country', filters.country)
+  setIfPresent(query, 'city', filters.city)
+  setIfPresent(query, 'qualification', filters.qualification)
+  setIfNumber(query, 'minExperience', filters.minExperience)
+  if (filters.verified) query.set('verified', 'true')
+  setIfPresent(query, 'gender', filters.gender)
+  setIfPresent(query, 'day', filters.day)
+  setIfPresent(query, 'time', filters.time)
   setIfPresent(query, 'sort', filters.sort)
 
   // Always sent, so the request is explicit and the returned pagination can be
@@ -135,4 +146,9 @@ export function getTutor(id: string): Promise<TutorDetailDTO> {
  */
 export function getPublicStats(): Promise<PublicStats> {
   return getJson<PublicStats>(PUBLIC_STATS_PATH)
+}
+
+/** Countries and cities that have tutors, for the location filters. */
+export function getTutorPlaces(): Promise<TutorPlace[]> {
+  return getJson<TutorPlace[]>('/api/public/places')
 }

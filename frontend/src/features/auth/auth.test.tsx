@@ -198,7 +198,7 @@ describe('LoginPage', () => {
     renderAt(
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<h1>Signed in area</h1>} />
+        <Route path="/dashboard" element={<h1>Signed in area</h1>} />
       </Routes>,
       '/login',
     )
@@ -319,7 +319,7 @@ describe('RegisterPage', () => {
     renderAt(
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/" element={<h1>Welcome home</h1>} />
+        <Route path="/dashboard" element={<h1>Welcome home</h1>} />
       </Routes>,
       '/register',
     )
@@ -335,6 +335,7 @@ describe('RegisterPage', () => {
       name: 'Ada Lovelace',
       email: 'ada@example.com',
       password: 'a-good-password',
+      accountType: 'STUDENT',
     })
     expect(received).not.toHaveProperty('confirmPassword')
     // A visitor cannot pick their own role.

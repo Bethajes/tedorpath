@@ -28,8 +28,8 @@ const CARDS: {
   status?: AdminStatus
 }[] = [
   { key: 'total', label: 'Total Requests', accent: 'border-t-slate-400' },
-  { key: 'NEW', label: 'New', accent: 'border-t-blue-500', status: 'NEW' },
-  { key: 'CONTACTED', label: 'Contacted', accent: 'border-t-amber-500', status: 'CONTACTED' },
+  { key: 'PENDING', label: 'New', accent: 'border-t-blue-500', status: 'PENDING' },
+  { key: 'MATCHING', label: 'Finding a tutor', accent: 'border-t-amber-500', status: 'MATCHING' },
   { key: 'IN_PROGRESS', label: 'In Progress', accent: 'border-t-violet-500', status: 'IN_PROGRESS' },
   { key: 'COMPLETED', label: 'Completed', accent: 'border-t-emerald-500', status: 'COMPLETED' },
 ]
@@ -37,7 +37,7 @@ const CARDS: {
 /**
  * Summary cards. Every value comes from the database.
  *
- * `NEW` is the one status that means a person is waiting for a first reply, so
+ * `PENDING` is the one status that means a person is waiting for a first reply, so
  * it is the one count that gets emphasis. An admin should be able to tell from
  * across the room whether anyone is waiting.
  */
@@ -46,7 +46,7 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {CARDS.map((card) => {
         const value = stats[card.key]
-        const isActionable = card.status === 'NEW'
+        const isActionable = card.status === 'PENDING'
         const to = card.status
           ? `/admin/requests?status=${card.status}`
           : '/admin/requests'

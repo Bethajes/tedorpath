@@ -48,6 +48,22 @@ export interface MyTutorProfile {
   hourlyRate: number | null
   experience: string | null
   education: string | null
+  slug?: string | null
+  countryCode?: string | null
+  city?: string | null
+  currency?: string | null
+  contactPhone?: string | null
+  experienceYears?: number | null
+  qualificationLevel?: string | null
+  gender?: string | null
+  availableDays?: string[]
+  availableTimes?: string[]
+  institution?: string | null
+  fieldOfStudy?: string | null
+  department?: string | null
+  grade8Result?: string | null
+  grade12Result?: string | null
+  entranceExamResult?: string | null
   profileStatus: TutorProfileStatus
   verificationStatus: TutorVerificationStatus
   /**
@@ -92,6 +108,22 @@ export interface OnboardingFormData {
   hourlyRate: string
   languages: string
   availability: string
+
+  countryCode: string
+  city: string
+  currency: string
+  contactPhone: string
+  experienceYears: string
+  qualificationLevel: string
+  gender: string
+  availableDays: string[]
+  availableTimes: string[]
+  institution: string
+  fieldOfStudy: string
+  department: string
+  grade8Result: string
+  grade12Result: string
+  entranceExamResult: string
 }
 
 export const EMPTY_FORM_DATA: OnboardingFormData = {
@@ -108,6 +140,21 @@ export const EMPTY_FORM_DATA: OnboardingFormData = {
   hourlyRate: '',
   languages: '',
   availability: '',
+  countryCode: '',
+  city: '',
+  currency: '',
+  contactPhone: '',
+  experienceYears: '',
+  qualificationLevel: '',
+  gender: '',
+  institution: '',
+  fieldOfStudy: '',
+  department: '',
+  grade8Result: '',
+  grade12Result: '',
+  entranceExamResult: '',
+  availableDays: [],
+  availableTimes: [],
 }
 
 /**
@@ -173,6 +220,14 @@ const FIELD_STEP_MAP: Record<string, { label: string; step: OnboardingStepIndex 
   subjectIds: { label: 'Teaching subjects', step: 1 },
 
   studentLevels: { label: 'Student levels', step: 2 },
+
+  countryCode: { label: 'Country', step: 0 },
+  city: { label: 'City', step: 0 },
+  contactPhone: { label: 'Phone number', step: 0 },
+  gender: { label: 'Gender', step: 0 },
+  experienceYears: { label: 'Years of experience', step: 4 },
+  qualificationLevel: { label: 'Highest qualification', step: 5 },
+  currency: { label: 'Currency', step: 6 },
 
   teachingMode: { label: 'Teaching mode', step: 3 },
 

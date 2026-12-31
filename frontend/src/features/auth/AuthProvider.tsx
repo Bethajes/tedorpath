@@ -25,11 +25,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status: state.status,
       user: state.user,
       providers: state.providers,
+      emailEnabled: state.emailEnabled,
       signIn,
       signOut,
       signUp,
     }),
-    [state.status, state.user, state.providers],
+    [state.status, state.user, state.providers, state.emailEnabled],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

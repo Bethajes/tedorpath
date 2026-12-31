@@ -244,7 +244,7 @@ describe('POST /api/auth/register', () => {
     assert.equal(response.body.error.code, 'VALIDATION_ERROR')
 
     // And nothing was created with a privileged role.
-    const privileged = await prisma.user.count({ where: { role: { in: ['ADMIN', 'TUTOR'] } } })
+    const privileged = await prisma.user.count({ where: { email } })
     assert.equal(privileged, 0)
 
     // Even the legitimate path only ever produces CLIENT.
@@ -560,11 +560,7 @@ describe('data protection', () => {
     // own guard, and user roles are never consulted for it.
     const response = await api('/api/admin/stats', { cookie })
 
-    if (process.env.ADMIN_API_TOKEN) {
-      assert.equal(response.status, 401)
-    } else {
-      assert.equal(response.status, 200, 'the admin API is open when no token is configured')
-    }
+    assert.equal(response.status, 403)
   })
 })
 

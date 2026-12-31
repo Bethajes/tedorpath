@@ -10,6 +10,14 @@ import {
   registerHandler,
 } from './controller.js'
 import { requireAuth } from './middleware.js'
+import {
+  changePasswordHandler,
+  forgotPasswordHandler,
+  resendVerificationHandler,
+  resetPasswordHandler,
+  verifyEmailHandler,
+} from './recovery.js'
+import { signInLimiter, submissionLimiter } from '../../middleware/security.js'
 
 /**
  * Authentication routes.
@@ -18,13 +26,16 @@ import { requireAuth } from './middleware.js'
  * that establish or clear a session. The Google pair is a redirect-based
  * conversation the API drives on the server, so no OAuth credential is ever
  * present in the browser.
- *
- * None of this touches the admin API, which keeps its own shared-token guard.
  */
 export const authRouter = Router()
 
-authRouter.post('/register', registerHandler)
-authRouter.post('/login', loginHandler)
+authRouter.post('/register', submissionLimiter, registerHandler)
+authRouter.post('/login', signInLimiter, loginHandler)
+authRouter.post('/forgot-password', submissionLimiter, forgotPasswordHandler)
+authRouter.post('/reset-password', signInLimiter, resetPasswordHandler)
+authRouter.post('/verify-email', signInLimiter, verifyEmailHandler)
+authRouter.post('/resend-verification', submissionLimiter, requireAuth, resendVerificationHandler)
+authRouter.post('/change-password', signInLimiter, requireAuth, changePasswordHandler)
 authRouter.post('/logout', logoutHandler)
 authRouter.get('/me', requireAuth, meHandler)
 

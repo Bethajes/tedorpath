@@ -4,10 +4,8 @@ import { readSessionCookie } from './cookies.js'
 /**
  * Session authentication.
  *
- * This is a completely separate mechanism from the admin API's shared token
- * (see src/middleware/adminAuth.js). Nothing here grants staff access: the
- * `role` on the user is only ever used for display, and the admin routes still
- * require the admin token.
+ * The admin API builds on this (see src/middleware/adminAuth.js) and adds a role
+ * check on top.
  *
  * The contract is that `req.user` exists if and only if the request carried a
  * valid, unexpired, unrevoked session cookie.

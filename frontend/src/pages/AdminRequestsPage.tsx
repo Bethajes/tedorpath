@@ -1,24 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { AdminPageHeader, AdminShell } from '@/components/layout/AdminShell'
 import { Alert, Button, Input, Select } from '@/components/ui'
 import { fetchAdminRequests } from '@/features/adminRequests/adminRequests.api'
 import { RequestsTable } from '@/features/adminRequests/components/RequestsTable'
-import { STATUS_FILTERS, type StatusFilter } from '@/features/adminRequests/types'
+import { STATUS_FILTERS, STATUS_LABELS, type StatusFilter } from '@/features/adminRequests/types'
 import { ApiError } from '@/lib/api'
 import { useAsyncData } from '@/lib/useAsyncData'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
 
-const FILTER_LABELS: Record<StatusFilter, string> = {
-  all: 'All',
-  NEW: 'New',
-  CONTACTED: 'Contacted',
-  IN_PROGRESS: 'In Progress',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-}
+const FILTER_LABELS: Record<StatusFilter, string> = { all: 'All', ...STATUS_LABELS }
 
 function describeError(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
@@ -31,7 +25,10 @@ export function AdminRequestsPage() {
   // `search` is the raw input; `query` is the debounced value actually sent.
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('all')
+  // The dashboard's cards link here with ?status=.
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('status') as StatusFilter
+  const status: StatusFilter = STATUS_FILTERS.includes(requested) ? requested : 'all'
   const [page, setPage] = useState(1)
 
   useEffect(() => {
@@ -47,9 +44,9 @@ export function AdminRequestsPage() {
 
   // Changing a filter should return to the first page.
   const handleStatusChange = useCallback((value: StatusFilter) => {
-    setStatus(value)
+    setParams(value === 'all' ? {} : { status: value }, { replace: true })
     setPage(1)
-  }, [])
+  }, [setParams])
 
   const items = data?.items ?? null
   const pagination = data?.pagination ?? null

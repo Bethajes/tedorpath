@@ -3,5 +3,7 @@ node_modules
 *.log
 .DS_Store
 
-# Uploaded profile photos. User-supplied content, not source.
-uploads/
+# User-supplied content, not source. The leading slash matters: a bare `uploads/`
+# also matches src/modules/uploads and once kept that module out of git.
+/uploads/
+/private-uploads/

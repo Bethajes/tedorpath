@@ -120,6 +120,15 @@
 }
 
 @layer components {
+  /* `appearance-none` removes the browser's arrow, so a menu needs its own to
+     be recognisable as one. */
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2346525f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.25rem;
+  }
+
   /* Standard vertical rhythm for a full-width homepage section. */
   .section-y {
     @apply py-12 sm:py-[var(--spacing-section)] lg:py-[var(--spacing-section-lg)];

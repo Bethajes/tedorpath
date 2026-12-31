@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useForm, type FieldErrors, type FieldPath, type UseFormReturn } from 'react-hook-form'
 
 import { Alert, Button, Field, Input } from '@/components/ui'
@@ -116,6 +117,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         type="password"
         autoComplete="current-password"
       />
+      <Link to="/forgot-password" className="-mt-2 self-start text-sm font-medium text-brand-700 hover:underline">
+        Forgot your password?
+      </Link>
 
       <Button type="submit" size="lg" fullWidth disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}

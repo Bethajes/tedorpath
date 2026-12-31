@@ -1,5 +1,6 @@
 import { Router } from 'express'
 
+import { submissionLimiter } from '../../middleware/security.js'
 import { optionalAuth } from '../auth/middleware.js'
 
 import { createTutorRequestHandler } from './controller.js'
@@ -14,4 +15,4 @@ import { createTutorRequestHandler } from './controller.js'
  */
 export const tutorRequestsRouter = Router()
 
-tutorRequestsRouter.post('/', optionalAuth, createTutorRequestHandler)
+tutorRequestsRouter.post('/', submissionLimiter, optionalAuth, createTutorRequestHandler)

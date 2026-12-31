@@ -37,7 +37,9 @@ import {
   type VerificationChecklist,
   type VerificationStatus,
 } from '@/features/adminTutors/adminTutors.types'
-import { ApiError } from '@/lib/api'
+import { DocumentReview } from '@/features/admin/DocumentReview'
+import { ApiError, resolveImageUrl } from '@/lib/api'
+import { DAYS, QUALIFICATIONS, formatMoney, labelOf } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { formatDate } from '@/lib/formatDate'
 
@@ -372,7 +374,7 @@ export function AdminTutorReviewPage() {
                   <div className="shrink-0">
                     {profile.profilePhotoUrl ? (
                       <img
-                        src={profile.profilePhotoUrl}
+                        src={resolveImageUrl(profile.profilePhotoUrl) ?? undefined}
                         alt={`${profile.displayName}'s profile photo`}
                         className="h-24 w-24 rounded-full object-cover ring-2 ring-slate-200"
                       />
@@ -424,7 +426,14 @@ export function AdminTutorReviewPage() {
                     label="Languages"
                     value={profile.languages.length > 0 ? profile.languages.join(', ') : null}
                   />
-                  <FieldRow label="Availability" value={profile.availability} />
+                  <FieldRow label="Availability" value={[profile.availableDays?.map((d) => labelOf(DAYS, d)).join(', '), profile.availability].filter(Boolean).join('. ') || null} />
+                  <FieldRow label="Place" value={[profile.city, profile.country].filter(Boolean).join(', ') || null} />
+                  <FieldRow label="Phone" value={profile.contactPhone} />
+                  <FieldRow label="Qualification" value={[labelOf(QUALIFICATIONS, profile.qualificationLevel), profile.fieldOfStudy, profile.department, profile.institution].filter(Boolean).join(', ') || null} />
+                  <FieldRow label="Years teaching" value={profile.experienceYears != null ? String(profile.experienceYears) : null} />
+                  <FieldRow label="Grade 8 result" value={profile.grade8Result} />
+                  <FieldRow label="Grade 12 result" value={profile.grade12Result} />
+                  <FieldRow label="Entrance result" value={profile.entranceExamResult} />
                 </dl>
               </Section>
 
@@ -465,7 +474,7 @@ export function AdminTutorReviewPage() {
                   />
                   <FieldRow
                     label="Hourly rate"
-                    value={profile.hourlyRate != null ? `£${profile.hourlyRate}/hr` : null}
+                    value={profile.hourlyRate != null ? `${formatMoney(profile.hourlyRate, profile.currency)} per hour` : null}
                   />
                 </dl>
               </Section>
@@ -480,7 +489,7 @@ export function AdminTutorReviewPage() {
                   <p className="mb-3 text-sm text-slate-600">
                     This profile is approved.{' '}
                     <Link
-                      to={`/tutors/${profile.id}`}
+                      to={`/tutors/${profile.slug ?? profile.id}`}
                       className="font-medium text-brand-700 hover:underline"
                       target="_blank"
                       rel="noreferrer"
@@ -494,7 +503,7 @@ export function AdminTutorReviewPage() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                     {profile.profilePhotoUrl ? (
                       <img
-                        src={profile.profilePhotoUrl}
+                        src={resolveImageUrl(profile.profilePhotoUrl) ?? undefined}
                         alt={`${profile.displayName}'s profile photo`}
                         className="h-20 w-20 rounded-full object-cover ring-2 ring-slate-200"
                       />
@@ -513,7 +522,7 @@ export function AdminTutorReviewPage() {
                         <p className="mt-1 text-xs text-slate-500">{profile.location}</p>
                       ) : null}
                       {profile.hourlyRate != null ? (
-                        <p className="mt-1 text-sm font-semibold text-slate-800">£{profile.hourlyRate}/hr</p>
+                        <p className="mt-1 text-sm font-semibold text-slate-800">{formatMoney(profile.hourlyRate, profile.currency)} per hour</p>
                       ) : null}
                     </div>
                   </div>
@@ -542,9 +551,7 @@ export function AdminTutorReviewPage() {
 
               {/* Section 5 — Verification */}
               <Section title="Verification" tone="internal">
-                <p className="mb-4 text-xs italic text-amber-800">
-                  External document verification — Documents are submitted to the Tedor Tutors team through Telegram or WhatsApp.
-                </p>
+                <DocumentReview documents={profile.documents ?? []} />
 
                 {/* Verification status */}
                 <div className="mb-4 flex flex-col gap-1.5">

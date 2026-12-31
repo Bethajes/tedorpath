@@ -29,9 +29,8 @@ export async function fetchCurrentUser(): Promise<AuthResponse['user'] | null> {
  * asks the API rather than reading a build-time flag, so turning a provider on
  * or off never needs a rebuild.
  */
-export async function fetchAuthProviders(): Promise<string[]> {
-  const { providers } = await getJson<{ providers: string[] }>(`${AUTH_PATH}/providers`)
-  return providers
+export async function fetchAuthProviders(): Promise<{ providers: string[]; emailEnabled?: boolean }> {
+  return getJson<{ providers: string[]; emailEnabled?: boolean }>(`${AUTH_PATH}/providers`)
 }
 
 /** Creates an account and signs the new user in. */

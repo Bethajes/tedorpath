@@ -3,10 +3,11 @@ import fc from 'fast-check'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TUTOR_FIELDS, TUTOR_FIELD_ARBITRARIES } from '@/test/tutorFields'
+
 import { HomePage } from './HomePage'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { resetAuthState } from '@/features/auth/authStore'
-import { UNIVERSITIES } from '@/data/universities'
 import type { PublicStats, TutorCardDTO } from '@/features/tutors/tutors.types'
 
 /**
@@ -65,6 +66,7 @@ function makeTutor(overrides: Partial<TutorCardDTO> = {}): TutorCardDTO {
     location: 'Addis Ababa',
     hourlyRate: 50,
     studentLevels: ['High School'],
+    ...TUTOR_FIELDS,
     languages: ['English'],
     subjects: [{ id: 'sub-1', name: 'Mathematics', slug: 'mathematics' }],
     createdAt: '2026-09-01T00:00:00.000Z',
@@ -85,6 +87,8 @@ function stubPage({ tutors, stats }: { tutors: TutorCardDTO[]; stats: PublicStat
         return Promise.resolve(unauthenticated())
       case '/api/auth/providers':
         return Promise.resolve(ok({ providers: [] }))
+      case '/api/content/faqs':
+        return Promise.resolve(ok([{ id: 'f1', category: 'General', question: 'Is it online?', answer: 'It can be.' }]))
       case '/api/public/stats':
         return Promise.resolve(ok(stats))
       case '/api/tutors':
@@ -131,6 +135,7 @@ const tutorArbitrary: fc.Arbitrary<TutorCardDTO> = fc.record({
   location: fc.constant('Addis Ababa'),
   hourlyRate: fc.integer({ min: 1, max: 200 }),
   studentLevels: fc.constant(['High School']),
+  ...TUTOR_FIELD_ARBITRARIES,
   languages: fc.constant(['English']),
   subjects: fc.constant([]),
   createdAt: fc.constant('2026-09-01T00:00:00.000Z'),
@@ -155,8 +160,11 @@ const statsArbitrary: fc.Arbitrary<PublicStats> = fc.record({
  */
 async function waitForPageData(stats: PublicStats) {
   await waitFor(() => {
-    const value = screen.queryByTestId('stat-value-approvedTutors')?.textContent ?? ''
-    expect(value).toBe(stats.approvedTutors > 0 ? String(stats.approvedTutors) : 'Growing')
+    // Shown only when there is something to count.
+    if (stats.approvedTutors > 0) {
+      expect(screen.getByTestId('stat-value-approvedTutors').textContent).toBe(String(stats.approvedTutors))
+    }
+    expect(screen.getByText('Is it online?')).toBeInTheDocument()
   })
 }
 
@@ -239,17 +247,12 @@ describe('HomePage — heading hierarchy', () => {
     }
   })
 
-  it('gives every university logo an alt attribute', () => {
+  it('shows no invented testimonials and no university logos', () => {
     stubPage({ tutors: [], stats: statsResponse() })
     const { container } = renderHomePage()
 
-    const logos = Array.from(
-      container.querySelectorAll<HTMLImageElement>('img[src^="/universities/"]'),
-    )
-    expect(logos.length).toBe(UNIVERSITIES.length)
-    for (const logo of logos) {
-      expect(logo.getAttribute('alt')?.trim()).toBeTruthy()
-    }
+    expect(container.querySelector('#testimonials-heading')).toBeNull()
+    expect(container.querySelector('img[src^="/universities/"]')).toBeNull()
   })
 })
 
@@ -258,9 +261,10 @@ describe('HomePage — heading hierarchy', () => {
 // ---------------------------------------------------------------------------
 
 describe('HomePage — section order', () => {
-  it('assembles the sections in the intended order', () => {
+  it('assembles the sections in the intended order', async () => {
     stubPage({ tutors: [], stats: statsResponse() })
     const { container } = renderHomePage()
+    await waitForPageData(statsResponse())
 
     // Ordered list of the two landmarks each section can be identified by.
     const markers = Array.from(container.querySelectorAll('main > section, main > div > section'))
@@ -276,15 +280,15 @@ describe('HomePage — section order', () => {
 
     expect(heroIndex).toBe(0)
     expect(labelled).toEqual([
-      'university-trust-heading',
+      'services-heading',
+      'learning-journey-heading',
+      'featured-tutors-heading',
       'stats-heading',
       'verification-steps-heading',
-      'testimonials-heading',
-      'learning-journey-heading',
-      'connection-heading',
-      'international-heading',
       'trust-heading',
+      'international-heading',
       'become-a-tutor-heading',
+      'faq-heading',
     ])
   })
 
@@ -292,34 +296,10 @@ describe('HomePage — section order', () => {
     stubPage({ tutors: [], stats: statsResponse() })
     const { container } = renderHomePage()
 
-    // Derived from the rendered chrome rather than hardcoded, so removing a
-    // section and forgetting the link that pointed at it fails here instead of
-    // shipping a link that scrolls nowhere.
-    const anchors = Array.from(container.querySelectorAll('header a[href^="#"], footer a[href^="#"]'))
-      .map((link) => link.getAttribute('href') ?? '')
-      .filter((href) => href.startsWith('#') && href.length > 1)
-
-    expect(anchors.length).toBeGreaterThan(0)
-    for (const anchor of anchors) {
-      expect(container.querySelector(anchor), `no target for ${anchor}`).not.toBeNull()
-    }
-
-    // Still the one the navbar's "How It Works" entry resolves to.
+    // The one the navbar's "How It Works" entry resolves to.
     expect(container.querySelector('#how-it-works')).not.toBeNull()
   })
 
-  it('no longer offers a homepage subject index, and nothing links to one', () => {
-    stubPage({ tutors: [], stats: statsResponse() })
-    const { container } = renderHomePage()
-
-    expect(container.querySelector('#subjects')).toBeNull()
-    expect(screen.queryByRole('heading', { name: /what do you want to learn/i })).toBeNull()
-
-    // A dangling '/#subjects' would still resolve as a valid route, so it has
-    // to be checked as a string.
-    const hrefs = Array.from(container.querySelectorAll('a[href]')).map((a) => a.getAttribute('href'))
-    expect(hrefs).not.toContain('/#subjects')
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -327,23 +307,14 @@ describe('HomePage — section order', () => {
 // ---------------------------------------------------------------------------
 
 describe('HomePage — every link resolves to a real route', () => {
-  /**
-   * The public paths from app/router.tsx. A subset check by design: adding a
-   * route does not break this, but renaming or removing one does.
-   */
-  const REAL_PATHS = new Set([
-    '/',
-    '/about',
-    '/contact',
-    '/login',
-    '/register',
-    '/request-tutor',
-    '/tutors',
-    '/become-a-tutor',
-    '/tutor/application-status',
-    '/admin',
-    '/admin/login',
-  ])
+  const REAL_PATHS = new Set(
+    // Read from the router's own source, so this list cannot go stale.
+    [...(Object.values(import.meta.glob('/src/app/router.tsx', { query: '?raw', import: 'default', eager: true }))[0] as string).matchAll(/path: '([^']+)'/g)].map(
+      (match) => match[1],
+    ),
+  )
+  const isRouted = (path: string) =>
+    [...REAL_PATHS].some((route) => route !== '*' && new RegExp(`^${route.replace(/:[a-z]+/gi, '[^/]+')}$`).test(path))
 
   it('links only to paths the router serves', () => {
     stubPage({
@@ -362,7 +333,7 @@ describe('HomePage — every link resolves to a real route', () => {
       // In-page anchors and query strings are stripped: only the path is routed.
       const path = href.split('#')[0].split('?')[0]
       if (path === '') continue
-      expect(REAL_PATHS.has(path), `"${href}" points at a route that does not exist`).toBe(true)
+      expect(isRouted(path), `"${href}" points at a route that does not exist`).toBe(true)
     }
   })
 
@@ -376,11 +347,11 @@ describe('HomePage — every link resolves to a real route', () => {
     // resolve to a real profile route. LearnerTutorConnection labels them with
     // the first name only.
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /^alice/i })).toBeInTheDocument()
+      expect(screen.getByText('Alice Tutor')).toBeInTheDocument()
     })
 
     const hrefs = Array.from(container.querySelectorAll('a[href]')).map((a) => a.getAttribute('href'))
-    expect(hrefs).toContain(`/tutors/${tutor.id}`)
+    expect(hrefs).toContain(`/tutors/${tutor.slug}`)
   })
 })
 

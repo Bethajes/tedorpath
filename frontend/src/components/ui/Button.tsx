@@ -7,7 +7,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: 'bg-brand-600 text-white shadow-sm hover:bg-brand-700 hover:shadow',
-  accent: 'bg-accent-500 text-white shadow-sm hover:bg-accent-600 hover:shadow',
+  accent: 'bg-accent-500 text-ink-950 shadow-sm hover:bg-accent-400 hover:shadow',
   secondary: 'bg-ink-100 text-ink-900 hover:bg-ink-200',
   outline: 'border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50',
   ghost: 'text-brand-700 hover:bg-brand-50',

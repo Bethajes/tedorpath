@@ -1,0 +1,40 @@
+# Runs the whole platform on one server. See docs/DEPLOYMENT.md.
+# Put the settings from backend/.env.example, plus POSTGRES_PASSWORD, in a file
+# named .env beside this one.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tedorpath
+      POSTGRES_DB: tedorpath
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U tedorpath]
+      interval: 5s
+      retries: 12
+
+  migrate:
+    build: .
+    command: npx prisma migrate deploy
+    env_file: .env
+    environment: &database
+      DATABASE_URL: postgresql://tedorpath:${POSTGRES_PASSWORD}@db:5432/tedorpath?schema=public
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: *database
+    # Only this machine can reach it. A reverse proxy adds HTTPS in front.
+    ports: ["127.0.0.1:4000:4000"]
+    volumes: [files:/data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  db:
+  files:

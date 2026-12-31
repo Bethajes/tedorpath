@@ -1,4 +1,9 @@
+import { audit } from '../../lib/audit.js'
+import { countryName } from '../../lib/countries.js'
+import { notifyUser } from '../../lib/notify.js'
 import { prisma } from '../../lib/prisma.js'
+import { DOCUMENT_SELECT } from '../documents/index.js'
+import { assignSlug } from '../tutorProfile/slug.js'
 
 /**
  * Database access for admin tutor moderation.
@@ -25,6 +30,10 @@ const LIST_COLUMNS = {
   teachingMode: true,
   studentLevels: true,
   hourlyRate: true,
+  currency: true,
+  countryCode: true,
+  city: true,
+  slug: true,
   profileStatus: true,
   verificationStatus: true,
   createdAt: true,
@@ -56,6 +65,21 @@ const DETAIL_COLUMNS = {
   adminNotes: true,
   verificationChecklist: true,
   verifiedAt: true,
+  experienceYears: true,
+  qualificationLevel: true,
+  gender: true,
+  availableDays: true,
+  availableTimes: true,
+  institution: true,
+  fieldOfStudy: true,
+  department: true,
+  contactPhone: true,
+  grade8Result: true,
+  grade12Result: true,
+  entranceExamResult: true,
+  submittedAt: true,
+  approvedAt: true,
+  documents: { select: DOCUMENT_SELECT, orderBy: { createdAt: 'desc' } },
 }
 
 /**
@@ -124,6 +148,13 @@ export async function getTutorProfileAdmin(id) {
   return profile ? shapeSubjectList(profile) : null
 }
 
+const DECISION = {
+  APPROVED: { title: 'Your tutor profile is approved', body: 'Your profile is now public and families can find you.' },
+  REJECTED: { title: 'Your tutor application was not approved', body: 'Open your application to see the reason.' },
+  NEEDS_INFORMATION: { title: 'We need more information', body: 'Open your application to see what is needed.' },
+  SUSPENDED: { title: 'Your tutor profile is suspended', body: 'Your profile is hidden from the site. Please contact us.' },
+}
+
 /**
  * Applies a moderation decision.
  *
@@ -141,6 +172,7 @@ export async function getTutorProfileAdmin(id) {
 export async function updateTutorProfileStatus(
   id,
   { status, verificationStatus, rejectionReason, adminMessage },
+  req,
 ) {
   const data = { profileStatus: status }
   if (verificationStatus !== undefined) {
@@ -153,12 +185,26 @@ export async function updateTutorProfileStatus(
     data.adminMessage = adminMessage
   }
 
-  const profile = await prisma.tutorProfile.update({
-    where: { id },
-    data,
-    select: DETAIL_COLUMNS,
+  const profile = await prisma.$transaction(async (tx) => {
+    const before = await tx.tutorProfile.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, slug: true, displayName: true, profileStatus: true, approvedAt: true, userId: true },
+    })
+    if (status === 'APPROVED') {
+      await assignSlug(tx, before)
+      data.approvedAt = before.approvedAt ?? new Date()
+      // Being approved is the only way to become a TUTOR. An admin who also
+      // teaches stays an admin.
+      await tx.user.updateMany({ where: { id: before.userId, role: 'CLIENT' }, data: { role: 'TUTOR' } })
+    } else if (status === 'SUSPENDED' || status === 'REJECTED') {
+      await tx.user.updateMany({ where: { id: before.userId, role: 'TUTOR' }, data: { role: 'CLIENT' } })
+    }
+    const updated = await tx.tutorProfile.update({ where: { id }, data, select: DETAIL_COLUMNS })
+    await audit(req, `TUTOR_${status}`, 'TutorProfile', id, { from: before.profileStatus, rejectionReason }, tx)
+    return updated
   })
 
+  void notifyUser(profile.userId, { type: 'APPLICATION_UPDATE', link: '/tutor/application-status', ...DECISION[status] })
   return shapeSubjectList(profile)
 }
 
@@ -178,7 +224,11 @@ export async function updateTutorProfileStatus(
  *
  * Requirements: 26.3, 26.4, 26.5, 27.3, 27.4, 27.5
  */
-export async function updateTutorVerification(id, { verificationStatus, adminNotes, verificationChecklist, verifiedAt }) {
+export async function updateTutorVerification(
+  id,
+  { verificationStatus, adminNotes, verificationChecklist, verifiedAt },
+  req,
+) {
   const data = {}
   if (verificationStatus !== undefined) {
     data.verificationStatus = verificationStatus
@@ -195,10 +245,10 @@ export async function updateTutorVerification(id, { verificationStatus, adminNot
     data.verifiedAt = new Date()
   }
 
-  const profile = await prisma.tutorProfile.update({
-    where: { id },
-    data,
-    select: DETAIL_COLUMNS,
+  const profile = await prisma.$transaction(async (tx) => {
+    const updated = await tx.tutorProfile.update({ where: { id }, data, select: DETAIL_COLUMNS })
+    await audit(req, 'TUTOR_VERIFICATION_UPDATED', 'TutorProfile', id, { fields: Object.keys(data), verificationStatus }, tx)
+    return updated
   })
 
   return shapeSubjectList(profile)
@@ -206,5 +256,9 @@ export async function updateTutorVerification(id, { verificationStatus, adminNot
 
 /** Flattens the join rows into plain subjects for the response. */
 function shapeSubjectList(profile) {
-  return { ...profile, subjects: profile.subjects.map((row) => row.subject) }
+  return {
+    ...profile,
+    country: countryName(profile.countryCode),
+    subjects: profile.subjects.map((row) => row.subject),
+  }
 }

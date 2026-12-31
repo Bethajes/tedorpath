@@ -10,7 +10,10 @@ import { useSearchParams } from 'react-router-dom'
 
 import { FormSection, FullWidth } from '@/components/form/FormSection'
 import { Alert, Button, Field, Input, Select, Textarea } from '@/components/ui'
-import { ApiError } from '@/lib/api'
+import type { ChildProfile } from '@/features/account/types'
+import { useAuth } from '@/features/auth/useAuth'
+import { ApiError, getJson } from '@/lib/api'
+import { countryOptions } from '@/lib/format'
 import { parseTutorRequestPrefill } from '@/lib/tutorRequestQuery'
 
 import { submitTutorRequest } from './tutorRequest.api'
@@ -154,7 +157,7 @@ function TextAreaField({
 }
 
 export function TutorRequestForm() {
-  const [submitted, setSubmitted] = useState(false)
+  const [submitted, setSubmitted] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [searchParams] = useSearchParams()
 
@@ -179,6 +182,38 @@ export function TutorRequestForm() {
       tutorProfileId,
     },
   })
+
+  const { user } = useAuth()
+  const [subjects, setSubjects] = useState<readonly string[]>(SUBJECTS)
+  const [children, setChildren] = useState<ChildProfile[]>([])
+  const isParent = user?.accountType === 'PARENT'
+
+  useEffect(() => {
+    getJson<{ name: string }[]>('/api/subjects').then(
+      (rows) => Array.isArray(rows) && rows.length > 0 && setSubjects(rows.map((row) => row.name)),
+      () => {},
+    )
+  }, [])
+
+  useEffect(() => {
+    if (!isParent) return
+    getJson<ChildProfile[]>('/api/account/children').then(
+      (rows) => Array.isArray(rows) && setChildren(rows),
+      () => {},
+    )
+  }, [isParent])
+
+  // Someone signed in should not have to type what we already know.
+  useEffect(() => {
+    if (!user) return
+    const fill = (name: 'fullName' | 'email' | 'countryCode' | 'city', value: string | null | undefined) => {
+      if (value && !form.getValues(name)) form.setValue(name, value)
+    }
+    fill('fullName', user.name)
+    fill('email', user.email)
+    fill('countryCode', user.countryCode)
+    fill('city', user.city)
+  }, [form, user])
 
   // Keep the dropdowns in step when the query string changes under us, e.g. the
   // visitor edits the URL or navigates back and forward.
@@ -212,12 +247,15 @@ export function TutorRequestForm() {
       // the key absent or null, so the two representations are collapsed here
       // rather than leaving the API to guess.
       const payload =
-        values.tutorProfileId === ''
-          ? { ...values, tutorProfileId: undefined }
-          : values
+        {
+          ...values,
+          tutorProfileId: values.tutorProfileId || undefined,
+          childId: values.childId || undefined,
+          countryCode: values.countryCode || undefined,
+        }
 
-      await submitTutorRequest(payload)
-      setSubmitted(true)
+      const { id } = await submitTutorRequest(payload)
+      setSubmitted(id)
     } catch (error) {
       // The entered values are deliberately left in place so the visitor can
       // correct one field and submit again.
@@ -232,7 +270,7 @@ export function TutorRequestForm() {
   })
 
   if (submitted) {
-    return <TutorRequestSuccess />
+    return <TutorRequestSuccess requestId={user ? submitted : null} />
   }
 
   const hasErrors = Object.keys(errors).length > 0
@@ -257,7 +295,7 @@ export function TutorRequestForm() {
           label="Full Name"
           required
           autoComplete="name"
-          placeholder="e.g. Alex Morgan"
+          placeholder="Your full name"
         />
         <TextField
           form={form}
@@ -266,7 +304,7 @@ export function TutorRequestForm() {
           required
           type="tel"
           autoComplete="tel"
-          placeholder="e.g. +1 555 123 4567"
+          placeholder="+251 9XX XXX XXX"
           hint="Include your country code if you are outside your local area."
         />
         <TextField
@@ -290,11 +328,34 @@ export function TutorRequestForm() {
         title={FORM_SECTIONS.learning.title}
         description={FORM_SECTIONS.learning.description}
       >
+        {children.length > 0 ? (
+          <Field id="childId" label="Who is this for?">
+            {(field) => (
+              <Select
+                {...form.register('childId', {
+                  onChange: (event) => {
+                    const child = children.find((c) => c.id === event.target.value)
+                    const level = EDUCATION_LEVELS.find((l) => l === child?.educationLevel)
+                    if (level) form.setValue('educationLevel', level)
+                  },
+                })}
+                {...field}
+              >
+                <option value="">Myself or someone else</option>
+                {children.map((child) => (
+                  <option key={child.id} value={child.id}>
+                    {child.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
         <SelectField
           form={form}
           name="subject"
           label="Subject"
-          options={SUBJECTS}
+          options={subjects}
           required
         />
         <SelectField
@@ -329,11 +390,25 @@ export function TutorRequestForm() {
         title={FORM_SECTIONS.preferences.title}
         description={FORM_SECTIONS.preferences.description}
       >
+        <Field id="countryCode" label="Country">
+          {(field) => (
+            <Select {...form.register('countryCode')} {...field}>
+              <option value="">Choose a country</option>
+              {countryOptions().map((country) => (
+                <option key={country.code} value={country.code}>
+                  {country.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <TextField form={form} name="city" label="City" autoComplete="address-level2" placeholder="Addis Ababa" />
         <TextField
           form={form}
           name="preferredLocation"
           label="Preferred Location"
-          placeholder="City or neighbourhood"
+          placeholder="Neighbourhood or address"
+          hint="Only the tutor who accepts your request sees this."
         />
         <TextField
           form={form}
@@ -351,7 +426,7 @@ export function TutorRequestForm() {
           form={form}
           name="budget"
           label="Budget"
-          placeholder="e.g. $15 per hour"
+          placeholder="400 ETB per hour"
         />
       </FormSection>
 

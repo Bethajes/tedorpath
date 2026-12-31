@@ -456,6 +456,10 @@ async function createCompleteProfile(userId, overrides = {}) {
   const profile = await prisma.tutorProfile.create({
     data: {
       userId,
+      countryCode: 'ET',
+      city: 'Addis Ababa',
+      currency: 'ETB',
+      contactPhone: '+251900000000',
       displayName: 'Test Tutor',
       headline: 'Great tutor',
       bio: 'I have been teaching for 10 years.',
