@@ -1,6 +1,8 @@
 import { countryName, countrySlug, resolveCountry } from '../../lib/countries.js'
 import { prisma } from '../../lib/prisma.js'
 import { publishedArticles } from '../content/index.js'
+import { EXAMS } from '../learning/content/exams.js'
+import { LESSONS, LEVELS, examSummary, findExam, findLesson } from '../learning/questions.js'
 import { PUBLIC_PROFILE, getTutorById, listTutors } from '../tutors/service.js'
 
 /**
@@ -71,6 +73,21 @@ const STATIC = {
     description: 'Send a message to the Tedor Tutors team about finding a tutor, teaching, or tutoring for your school or organization.',
     heading: 'Contact us',
   },
+  '/learn': {
+    title: 'Learn English free, from beginner to upper-intermediate | Tedor Tutors',
+    description: 'Free English lessons with video, vocabulary, listening and practice exercises. Find your level and learn step by step from A1 to B2.',
+    heading: 'Learn English',
+  },
+  '/learn/practice': {
+    title: 'English practice games | Tedor Tutors',
+    description: 'Quick English games: match words with meanings, build sentences and type what you hear. Free, with no account needed.',
+    heading: 'Practice games',
+  },
+  '/exams': {
+    title: 'Mock exams: Grade 6, 8 and 12, SAT, IELTS, TOEFL, Duolingo | Tedor Tutors',
+    description: 'Timed practice exams with answers explained: Ethiopian Grade 6, Grade 8 and Grade 12 subjects, and SAT, IELTS, TOEFL and Duolingo English Test practice.',
+    heading: 'Practice exams',
+  },
   '/articles': {
     title: 'Learning articles | Tedor Tutors',
     description: 'Articles about studying, exams and working with a tutor from Tedor Tutors.',
@@ -129,6 +146,8 @@ async function describe(path) {
       ...(list && { tutors: (await listTutors({ ...list, limit: 24 })).items }),
       ...(path === '/subjects' && { links: await subjectLinks() }),
       ...(path === '/' && { links: await subjectLinks() }),
+      ...(path === '/learn' && { links: LESSONS.map((l) => ({ name: `${l.level}: ${l.title} (${l.grammar})`, path: `/learn/${l.slug}` })) }),
+      ...(path === '/exams' && { links: EXAMS.map((e) => ({ name: examName(e), path: `/exams/${e.slug}` })) }),
       ...(path === '/articles' && { links: await articleLinks() }),
       ...(path === '/faq' && {
         faqs: await prisma.faq.findMany({
@@ -143,6 +162,9 @@ async function describe(path) {
   const [section, first, second, ...rest] = path.split('/').filter(Boolean)
   if (rest.length > 0 || !first) return missing
 
+  if (path === '/learn/review') return { index: false, title: 'Review | Tedor Tutors', description: '', heading: 'Review your mistakes' }
+  if (section === 'learn' && !second) return lessonPage(first)
+  if (section === 'exams' && !second) return examPage(first)
   if (section === 'subjects' && !second) return subjectPage(first)
   if (section === 'articles' && !second) return articlePage(first)
   if (section === 'tutors') {
@@ -152,6 +174,36 @@ async function describe(path) {
     return tutorPage(first)
   }
   return missing
+}
+
+const GRADE = { 'grade-6': 'Grade 6', 'grade-8': 'Grade 8', 'grade-12': 'Grade 12' }
+const examName = (exam) => (GRADE[exam.group] ? `${GRADE[exam.group]} ${exam.title}` : exam.title)
+
+function lessonPage(slug) {
+  const lesson = findLesson(slug)
+  if (!lesson) return missing
+  const level = LEVELS.find((item) => item.id === lesson.level)
+  return {
+    title: `${lesson.title}: ${lesson.grammar} | English ${lesson.level}`,
+    description: truncate(`${lesson.goal} A free ${level.name.toLowerCase()} English lesson on ${lesson.grammar}, with a video, new words and exercises.`, 165),
+    heading: lesson.title,
+    body: lesson.explain.map((item) => `${item.heading}. ${item.text} ${item.examples.join(' ')}`).join('\n\n'),
+    breadcrumbs: crumbs({ name: 'Learn English', path: '/learn' }, { name: lesson.title, path: `/learn/${slug}` }),
+  }
+}
+
+function examPage(slug) {
+  const exam = findExam(slug)
+  if (!exam) return missing
+  const { minutes, questions, summary, real, ours } = examSummary(exam)
+  const name = examName(exam)
+  return {
+    title: `${name}${GRADE[exam.group] ? ' mock exam' : ''} | Tedor Tutors`,
+    description: truncate(`${summary} ${questions} questions in ${minutes} minutes, marked at once with every answer explained. Free.`, 165),
+    heading: name,
+    body: [summary, real, ours].filter(Boolean).join('\n\n'),
+    breadcrumbs: crumbs({ name: 'Practice exams', path: '/exams' }, { name, path: `/exams/${slug}` }),
+  }
 }
 
 async function subjectLinks() {

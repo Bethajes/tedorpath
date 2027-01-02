@@ -8,6 +8,8 @@ import { env } from '../../config/env.js'
 import { handle, parse } from '../../lib/http.js'
 import { prisma } from '../../lib/prisma.js'
 import { publishedArticles } from '../content/index.js'
+import { EXAMS } from '../learning/content/exams.js'
+import { LESSONS } from '../learning/questions.js'
 import { listTutorPlaces } from '../tutors/service.js'
 
 import { MIN_BIO, STATIC_PATHS, resolvePage } from './pages.js'
@@ -122,6 +124,8 @@ function bodyHtml(page) {
   if (page.links?.length) parts.push(`<ul>${page.links.map((l) => `<li>${link(l.path, l.name)}</li>`).join('')}</ul>`)
   parts.push(
     `<nav aria-label="Main">${[
+      ['/learn', 'Learn English'],
+      ['/exams', 'Practice exams'],
       ['/tutors', 'Find a tutor'],
       ['/subjects', 'Subjects'],
       ['/services', 'Services'],
@@ -195,6 +199,7 @@ seoRouter.get('/robots.txt', (_req, res) => {
       'Allow: /api/tutors',
       'Allow: /api/subjects',
       'Allow: /api/content/',
+      'Allow: /api/learning/',
       'Allow: /api/uploads/',
       'Disallow: /api/',
       '# Private screens send noindex. They are not disallowed here, because a',
@@ -233,6 +238,8 @@ async function buildSitemap() {
     if (urlPath === '/faq' && faqs === 0) continue
     add(urlPath)
   }
+  for (const lesson of LESSONS) add(`/learn/${lesson.slug}`)
+  for (const exam of EXAMS) add(`/exams/${exam.slug}`)
   for (const row of subjects) add(`/subjects/${row.slug}`, row.updatedAt)
   for (const country of places) {
     add(`/tutors/${country.slug}`, country.updatedAt)

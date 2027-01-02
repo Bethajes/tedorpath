@@ -42,6 +42,8 @@ const COLUMNS: FooterColumn[] = [
   {
     title: 'Learn',
     links: [
+      { to: '/learn', label: 'English course' },
+      { to: '/exams', label: 'Practice exams' },
       { to: '/subjects/mathematics', label: 'Mathematics' },
       { to: '/subjects/physics', label: 'Physics' },
       { to: '/subjects/programming', label: 'Programming' },

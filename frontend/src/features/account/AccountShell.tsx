@@ -12,7 +12,7 @@ export function AccountShell({ title, description, actions, children }: { title:
   const learns = user?.accountType !== 'TUTOR'
 
   const links = [
-    ...(learns ? [['/dashboard', 'My requests']] : []),
+    ...(learns ? [['/dashboard', 'My requests'], ['/learn', 'My learning']] : []),
     ...(user?.accountType === 'PARENT' ? [['/dashboard/children', 'My children']] : []),
     ...(teaches
       ? [

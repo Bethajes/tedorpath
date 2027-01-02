@@ -1,9 +1,9 @@
 # Development progress
 
-Last updated 31 December 2026.
+Last updated 2 January 2027.
 
-**Tests on this date:** backend 357 of 357 passed, against PostgreSQL 16. Frontend 262
-of 262 passed. The production build and lint finish without errors.
+**Tests on this date:** backend 366 of 366 passed, against PostgreSQL 16. Frontend 270
+of 270 passed. The production build and lint finish without errors.
 
 **Also run by hand, in Chrome at phone and desktop size:** every public and admin page
 (no console errors, no sideways scrolling, one main heading each), and one complete
@@ -30,10 +30,30 @@ the Docker image, starts it as `docs/DEPLOYMENT.md` describes, creates an admini
 | 10. Security, speed, accessibility | Done except the items below | `middleware/security.js` |
 | 11. Automated tests | Done | `backend/tests`, `*.test.tsx`, `.github/workflows/ci.yml` |
 | 12. Deployment | Running on Neon | `backend/hosting/neon`, `Dockerfile`, `docs/DEPLOYMENT.md` |
+| 13. Learning centre and exams | Done, see below | `modules/learning`, `features/learning` |
+
+### Learning centre
+
+24 English lessons with 311 exercises, 192 words, a YouTube video each, listening, speaking
+(recorded on the device only) and writing with model answers. 23 exam papers. Games, daily
+points, streaks and a review queue that brings mistakes back after 1, 3, 7 and 21 days.
+
+Checked in Chrome from sign-up to lesson to five finished exams, at phone size. 400 versions
+of every paper are built and marked by the tests. A load test on one machine served 300
+learners at once, about 990 requests a second, with no failures. Neon's free plan has its own
+limits, and has not been load-tested.
+
+Known limits:
+
+- Writing and speaking are not marked. Learners compare with a model and a checklist.
+- Listening uses the device's own voice, so quality varies by phone.
+- Most school subjects draw on a bank of 16 to 22 questions, so they repeat after a few tries.
+  Have a teacher of each subject review them and add more.
+- There are no papers in Amharic or other local languages yet.
 
 ## Database changes
 
-One migration. It adds 14 tables, adds columns to three existing ones (accounts, tutor
+Two migrations. `20270102000000_learning_centre` adds four tables. The first one adds 14 tables, adds columns to three existing ones (accounts, tutor
 profiles, requests), and renames two request statuses in place. No data is deleted.
 
 ## Not tested
