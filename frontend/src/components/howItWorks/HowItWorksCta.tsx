@@ -6,8 +6,6 @@ import { Reveal } from '@/components/ui/Reveal'
 import { ArrowRightIcon, CheckIcon } from './HowItWorksIcons'
 import { HERO_TRUST_POINTS } from './howItWorksContent'
 
-import './HowItWorks.css'
-
 /**
  * The last thing on the page: two doors, and nothing else.
  *
@@ -20,22 +18,22 @@ import './HowItWorks.css'
  * No count, no rating, no promise about results: at the moment someone decides
  * whether to trust the page, invented precision is the one thing that loses
  * them.
+ *
+ * `.tt-panel` is the same navy the hero above opened with, so the page starts and
+ * ends on one colour, and the buttons are the shared action weights — the same
+ * filled orange as the navbar and the homepage hero.
  */
 export function HowItWorksCta() {
   return (
     <section aria-labelledby="hiw-cta-heading" className="bg-white pb-16 sm:pb-20 lg:pb-24">
       <Container>
-        <Reveal className="relative isolate overflow-hidden rounded-3xl bg-brand-800 px-6 py-14 sm:px-12 sm:py-16 lg:px-16">
+        <Reveal className="tt-panel rounded-3xl px-6 py-14 sm:px-12 sm:py-16 lg:px-16">
           {/*
-            Restrained brand texture: one soft wash and the growth arc, which
-            repeats the hero's rising line so the page's opening and closing
-            gestures are the same shape. Decorative, behind the copy, and faded
-            out towards the left so nothing crosses a line of text.
+            Restrained brand texture: the growth arc, which repeats the hero's
+            rising line so the page's opening and closing gestures are the same
+            shape. Decorative, behind the copy, and faded out towards the left so
+            nothing crosses a line of text.
           */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(120%_130%_at_85%_0%,#0d4f80_0%,#0b5f9f_45%,#104269_100%)]"
-          />
           <svg
             aria-hidden="true"
             viewBox="0 0 420 260"
@@ -55,7 +53,7 @@ export function HowItWorksCta() {
           </svg>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-brand-800 via-brand-800/80 to-transparent"
+            className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-ink-950 via-ink-950/85 to-ink-950/30"
           />
 
           <div className="relative max-w-2xl">
@@ -73,15 +71,12 @@ export function HowItWorksCta() {
             <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
                 to="/request-tutor"
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 px-7 py-3.5 text-base font-semibold text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-accent-400 hover:shadow-[0_16px_32px_-16px_rgba(245,128,31,0.95)]"
+                className="tt-cta tt-cta--primary group"
               >
                 Request a tutor
                 <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
-              <Link
-                to="/about"
-                className="inline-flex items-center justify-center rounded-xl border border-brand-500/60 px-7 py-3.5 text-base font-semibold text-white transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white/10"
-              >
+              <Link to="/about" className="tt-cta tt-cta--outline">
                 About Tedor Tutors
               </Link>
             </div>

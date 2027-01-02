@@ -65,8 +65,8 @@ export function GlobalLearningSection() {
   return (
     <section className="section-y bg-white" aria-labelledby="international-heading">
       <Container>
-        <div className="tt-hero relative isolate overflow-hidden rounded-3xl px-6 py-14 sm:px-12 sm:py-16 lg:px-16">
-          <div aria-hidden="true" className="tt-grid" />
+        <div className="tt-panel rounded-3xl px-6 py-14 sm:px-12 sm:py-16 lg:px-16">
+          <div aria-hidden="true" className="tt-facets" />
           <svg
             aria-hidden="true"
             viewBox="0 0 460 400"
@@ -81,11 +81,13 @@ export function GlobalLearningSection() {
               </radialGradient>
             </defs>
 
-            {/* Atmosphere, then the wireframe. */}
+            {/* Atmosphere, then the wireframe. Every colour below is a brand ramp
+                value written out, because SVG presentation attributes do not
+                resolve `var()` — the ramp is the palette, not these literals. */}
             <circle cx={CX} cy={CY} r={R} fill="url(#globe-glow)" />
-            <circle cx={CX} cy={CY} r={R} fill="none" stroke="#2b6f9e" strokeWidth="1.25" />
+            <circle cx={CX} cy={CY} r={R} fill="none" stroke="#0b5f9f" strokeWidth="1.25" />
 
-            <g stroke="#2b6f9e" strokeWidth="0.85" fill="none" opacity="0.65">
+            <g stroke="#0b5f9f" strokeWidth="0.85" fill="none" opacity="0.65">
               {LATITUDES.map((line) => (
                 <ellipse key={`lat-${line.dy}`} cx={CX} cy={CY + line.dy} rx={line.rx} ry={13} />
               ))}
@@ -200,10 +202,7 @@ export function GlobalLearningSection() {
             </ul>
 
             <div className="mt-10">
-              <Link
-                to="/tutors"
-                className="group inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3.5 text-base font-medium text-ink-950 transition-colors hover:bg-brand-50"
-              >
+              <Link to="/tutors" className="tt-cta tt-cta--primary group">
                 Find a Tutor
                 <svg
                   aria-hidden="true"

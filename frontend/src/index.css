@@ -11,6 +11,36 @@
  * The previous indigo `brand` ramp is gone — every consumer of `brand-*`
  * (buttons, form controls, admin UI) now resolves to the Tedor blue, which is
  * why no component had to be touched to inherit the new identity.
+ *
+ * ---------------------------------------------------------------------------
+ * THE THREE JOBS A COLOUR DOES ON THIS SITE
+ * ---------------------------------------------------------------------------
+ * The site used to have three different "primary button" colours in play — an
+ * orange one in the navbar and the hero, a blue one on every form and utility
+ * page, and a white one on the homepage's closing panel — which is the reason
+ * two pages could sit side by side and look like different products. There is
+ * now one rule, and it is this:
+ *
+ *   ACTION (orange)   One filled orange button per screen, and it is the thing
+ *                     the screen exists to do: find a tutor, request a tutor,
+ *                     get started. Defined once as `.tt-cta--primary` in
+ *                     `components/brand/surfaces.css`, so every page resolves
+ *                     to the same fill, hover shade and glow.
+ *
+ *   IDENTITY (blue)   Everything that is not an action: the navy surfaces, the
+ *                     blueprint grid, links, focus rings, section eyebrows,
+ *                     icon tiles, badges, chart ink. Blue never fills a primary
+ *                     button, because an action that changes colour between two
+ *                     pages is not recognisable as the same action.
+ *
+ *   NEUTRAL (ink)    Type, borders, dividers and every secondary control.
+ *
+ * ORANGE IS ALSO A TEMPERATURE, NOT A STATUS. It marks the logo's arrow, the
+ * dart on the rising line and one highlight per screen. The one place it must
+ * not appear is as the only signal: a state that matters is always carried by
+ * text or shape as well, because white on `accent-500` sits at about 2.6:1 —
+ * legible at button size on the navy surfaces where it is used, but not a
+ * colour to build body copy on.
  */
 @theme {
   --color-brand-50: #eff8fe;
@@ -57,6 +87,20 @@
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, sans-serif;
 
+  /*
+   * The one non-interface face on the site, for the hero collage's sign-off —
+   * the brand in its own voice rather than the product talking in a control's.
+   *
+   * `Caveat` first, then the script faces already on the machine, ending at the
+   * generic `cursive`. It is loaded with `display=swap` from `index.html`, so
+   * where it is blocked or slow the text still reads and still sits on the right
+   * two lines; it simply loses the handwriting, which is a better failure than a
+   * webfont holding up the first screen.
+   */
+  --font-script:
+    'Caveat', 'Segoe Script', 'Brush Script MT', 'URW Chancery L', 'Apple Chancery',
+    cursive;
+
   /* Content width: 1280px at the widest breakpoint (see Container). */
   --container-6xl: 72rem;
 
@@ -64,6 +108,25 @@
      adjacent sections end up 96–160px apart on desktop. */
   --spacing-section: 4rem;
   --spacing-section-lg: 5rem;
+
+  /*
+   * ELEVATION. One scale for the whole site, so two cards at the same level
+   * cast the same shadow on every page.
+   *
+   * Two tints, not one. `ink-900` at low alpha lifts things off white; the same
+   * ink at `ink-950` is what separates a white card from the navy it sits on,
+   * because a near-black shadow is invisible against near-black. Both were
+   * previously re-typed as raw `rgba(18,26,36,…)` / `rgba(10,15,22,…)` literals
+   * in a dozen components, which is how they drifted apart in the first place.
+   */
+  --shadow-card: 0 1px 3px rgb(18 26 36 / 0.05);
+  --shadow-lift: 0 10px 30px -16px rgb(18 26 36 / 0.35);
+  --shadow-raise: 0 26px 50px -32px rgb(18 26 36 / 0.45);
+  --shadow-panel: 0 30px 60px -30px rgb(10 15 22 / 0.55);
+
+  /* The one warm shadow on the site, and it belongs to the one warm action. */
+  --shadow-action: 0 14px 30px -14px rgb(245 128 31 / 0.9);
+  --shadow-action-strong: 0 18px 36px -14px rgb(245 128 31 / 0.95);
 }
 
 @layer base {

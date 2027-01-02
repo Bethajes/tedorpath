@@ -46,7 +46,7 @@ export function TutorRequestSuccess() {
           href={telegram}
           target="_blank"
           rel="noreferrer noopener"
-          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-600"
         >
           Message {CLIENT_TELEGRAM_CONTACT} on Telegram
           <span className="sr-only"> (opens in a new tab)</span>

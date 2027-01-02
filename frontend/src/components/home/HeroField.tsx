@@ -17,7 +17,7 @@ import './HeroField.css'
  *   1. Nothing here may compete with the three things the visitor came for: the
  *      headline, the photographs and the search card. So the layer sits at
  *      `z-index: -1` — behind the content rather than over it, the same trick
- *      `.tt-grid` and `.tt-fade` use — and every mark is placed in air the
+ *      `.tt-facets` and `.tt-fade` use — and every mark is placed in air the
  *      composition deliberately leaves: the channel between the two columns, the
  *      strip to the right of the photographs, the band under the top edge.
  *   2. Low contrast. `brand-200` at roughly a sixth of full strength, against a
@@ -29,7 +29,7 @@ import './HeroField.css'
  *   4. No arrows, no cards, no illustration, no label, and nothing that states a
  *      fact. These are the marks a learning and technology marketplace is
  *      *about*, never a claim about the marketplace — see the same constraint
- *      `HeroAccent` and the photograph labels work under.
+ *      `HeroCollage`'s subject tiles and photograph labels work under.
  *
  * WHERE THE MOTION COMES FROM. Three independent layers, so no two marks ever
  * move as a group: an idle drift loop per mark (`.hf-float`), a movement inside

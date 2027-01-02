@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { EDUCATION_LEVELS, LEARNING_MODES, SUBJECTS } from '@/features/tutorRequest/tutorRequest.constants'
@@ -13,7 +13,7 @@ const SUBJECT_SLUG_MAP: Record<string, string> = Object.fromEntries(
 )
 
 const CONTROL_CLASSES =
-  'w-full appearance-none rounded-lg border border-ink-200 bg-white py-2.5 pl-3.5 pr-9 text-[0.95rem] text-ink-900 shadow-sm transition-[border-color,box-shadow] hover:border-ink-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500 focus:ring-offset-1'
+  'w-full appearance-none rounded-lg border border-ink-200 bg-white py-2.5 pl-10 pr-9 text-[0.95rem] text-ink-900 shadow-sm transition-[border-color,box-shadow] hover:border-ink-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500 focus:ring-offset-1'
 
 /** Chevron drawn as a background image so the control stays a plain select. */
 const CHEVRON_CLASSES =
@@ -25,7 +25,61 @@ const CHEVRON_CLASSES =
  * This is discovery UI, not a matching engine: it collects three preferences
  * and forwards them to the existing request form, which is where a tutor is
  * actually arranged.
+ *
+ * The card is the one white object on the navy, which is what makes it read as
+ * the thing to do rather than as one more thing to look at. Its button is the
+ * same `.tt-cta--primary` the navbar and every closing panel use, so the orange
+ * means one thing across the whole site.
+ *
+ * Each control carries an icon naming what it is for, because "Level" and
+ * "Learning mode" are words this marketplace has to teach, and the pictogram is
+ * the half of the label a first-time visitor understands without reading it.
  */
+
+/** The three pictograms, one 24×24 grid, at `currentColor`. */
+const FIELD_ICONS: Record<'subject' | 'level' | 'mode', ReactNode> = {
+  // What is being taught: a stack of courses.
+  subject: (
+    <>
+      <path d="M12 3 21 8l-9 5-9-5 9-5Z" />
+      <path d="m3 12.5 9 5 9-5" />
+      <path d="m3 16.5 9 5 9-5" />
+    </>
+  ),
+  // How far along the learner is: one person.
+  level: (
+    <>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M4.5 20c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4" />
+    </>
+  ),
+  // Where the lesson happens: a connection.
+  mode: (
+    <>
+      <path d="M2.5 9.5a14 14 0 0 1 19 0" />
+      <path d="M6 13a9 9 0 0 1 12 0" />
+      <path d="M9.3 16.4a4.4 4.4 0 0 1 5.4 0" />
+      <circle cx="12" cy="19.4" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+}
+
+function FieldIcon({ name }: { name: 'subject' | 'level' | 'mode' }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="pointer-events-none absolute left-3.5 top-1/2 h-[1.15rem] w-[1.15rem] -translate-y-1/2 text-ink-400"
+    >
+      {FIELD_ICONS[name]}
+    </svg>
+  )
+}
 export function TutorSearchCard() {
   const navigate = useNavigate()
   const [subject, setSubject] = useState('')
@@ -48,7 +102,7 @@ export function TutorSearchCard() {
   return (
     <form
       onSubmit={onSubmit}
-      className="rounded-[1.5rem] border border-ink-200/70 bg-white p-5 shadow-[0_30px_60px_-30px_rgba(10,15,22,0.55)] sm:p-6"      aria-labelledby="tutor-search-heading"
+      className="rounded-[1.5rem] border border-ink-200/70 bg-white p-5 shadow-panel sm:p-6"      aria-labelledby="tutor-search-heading"
     >
       <h2
         id="tutor-search-heading"
@@ -65,20 +119,23 @@ export function TutorSearchCard() {
           <label htmlFor="search-subject" className="mb-1.5 block text-sm font-medium text-ink-700">
             Subject
           </label>
-          <select
-            id="search-subject"
-            name="subject"
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-            className={`${CONTROL_CLASSES} ${CHEVRON_CLASSES}`}
-          >
-            <option value="">Any subject</option>
-            {SUBJECTS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <FieldIcon name="subject" />
+            <select
+              id="search-subject"
+              name="subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+              className={`${CONTROL_CLASSES} ${CHEVRON_CLASSES}`}
+            >
+              <option value="">Any subject</option>
+              {SUBJECTS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -86,20 +143,23 @@ export function TutorSearchCard() {
             <label htmlFor="search-level" className="mb-1.5 block text-sm font-medium text-ink-700">
               Level
             </label>
-            <select
-              id="search-level"
-              name="level"
-              value={educationLevel}
-              onChange={(event) => setEducationLevel(event.target.value)}
-              className={`${CONTROL_CLASSES} ${CHEVRON_CLASSES}`}
-            >
-              <option value="">Any level</option>
-              {EDUCATION_LEVELS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <FieldIcon name="level" />
+              <select
+                id="search-level"
+                name="level"
+                value={educationLevel}
+                onChange={(event) => setEducationLevel(event.target.value)}
+                className={`${CONTROL_CLASSES} ${CHEVRON_CLASSES}`}
+              >
+                <option value="">Any level</option>
+                {EDUCATION_LEVELS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -109,28 +169,31 @@ export function TutorSearchCard() {
             >
               Learning mode
             </label>
-            <select
-              id="search-mode"
-              name="mode"
-              value={learningMode}
-              onChange={(event) => setLearningMode(event.target.value)}
-              className={`${CONTROL_CLASSES} ${CHEVRON_CLASSES}`}
-            >
-              <option value="">Online or in person</option>
-              {LEARNING_MODES.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <FieldIcon name="mode" />
+              <select
+                id="search-mode"
+                name="mode"
+                value={learningMode}
+                onChange={(event) => setLearningMode(event.target.value)}
+                className={`${CONTROL_CLASSES} ${CHEVRON_CLASSES}`}
+              >
+                <option value="">Online or in person</option>
+                {LEARNING_MODES.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
-        <button
-          type="submit"
-          data-tedor-cta
-          className="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent-500 px-5 py-3.5 text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgba(245,128,31,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-accent-400 hover:shadow-[0_18px_36px_-14px_rgba(245,128,31,0.95)]"
-        >
+        {/*
+          The one filled orange button on the screen, in the shared action weight
+          so it is recognisably the same control as the navbar's.
+        */}
+        <button type="submit" data-tedor-cta className="tt-cta tt-cta--primary w-full group">
           Find a Tutor
           <svg
             aria-hidden="true"

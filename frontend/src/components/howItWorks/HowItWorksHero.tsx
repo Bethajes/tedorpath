@@ -1,36 +1,41 @@
 import { Link } from 'react-router-dom'
 
-import { heroPhoto, heroPhotoSrc } from '@/components/home/heroPhotos'
+import { HeroCollage } from '@/components/home/HeroCollage'
 import { Container } from '@/components/layout/PageShell'
 import { Reveal } from '@/components/ui/Reveal'
 
 import { ArrowRightIcon, CheckIcon } from './HowItWorksIcons'
 import { HERO_TRUST_POINTS } from './howItWorksContent'
 
-import './HowItWorks.css'
-
 /**
- * The opening of /how-it-works: the promise, the two ways in, and the people
- * the promise is about.
+ * The opening of /how-it-works: the promise, the two ways in, and the people the
+ * promise is about.
  *
- * The right-hand column is a composition rather than a single photograph — a
- * learner, the tutor who meets them, and a small card showing the request being
- * read by a person. It reuses the same photographs, alt text and crops as the
- * homepage hero (`components/home/heroPhotos.ts`) rather than loading a second
- * set of near-identical images: the people on this page are the people on the
- * homepage, and the crop that works in one composition works here.
+ * THE LEFT COLUMN IS THE ARGUMENT. Eyebrow, promise, one paragraph, both ways in,
+ * three things that are true — and nothing else above the fold, because this
+ * page's whole job is to be understood rather than used.
+ *
+ * THE RIGHT COLUMN IS `<HeroCollage />`, the same component the homepage hero's
+ * right-hand column is built around: three photographs of a lesson on a navy
+ * square, ringed by subject tiles and the brand's marks. It is the same people as
+ * the homepage rather than a second set of near-identical photographs, which is
+ * the reason the two heroes cannot drift apart.
+ *
+ * This column has held three arrangements. The first was four frames — a learner,
+ * a tutor in a ring, a request-status card, each rotated a degree — which read as
+ * a moodboard: several people with nothing to do with one another, and a card
+ * about the matching process sitting where the eye expected a face. Reusing the
+ * homepage's composition was the fix, and it is also why the page now looks like
+ * the homepage on purpose rather than by accident.
  *
  * The orange dart on the rising line is the logo's own gesture, and it points
  * down the page: the hero is the top of an argument, not a poster.
  */
 export function HowItWorksHero() {
-  const learner = heroPhoto('learner')
-  const tutor = heroPhoto('tutor')
-
   return (
     <section className="tt-hero">
-      {/* Blueprint grid, behind everything and clipped to the top of the panel. */}
-      <div aria-hidden="true" className="tt-grid" />
+      {/* The faceted field, behind everything and strongest where the eye starts. */}
+      <div aria-hidden="true" className="tt-facets" />
 
       {/* The rising line, finishing in the brand's orange dart. */}
       <svg
@@ -57,57 +62,90 @@ export function HowItWorksHero() {
         The larger bottom padding is not decoration: it reserves the room
         `.tt-fade` dissolves into, so the hand-off into the white section below
         never washes out the trust points.
+
+        THE LEFT COLUMN IS A FIXED WIDTH, NOT A FRACTION. "Finding a tutor" has to
+        sit on one line, and so does the row of two calls to action below it, so
+        the copy is given the width it needs outright (`lg:w-[31rem]`) and the
+        headline is sized to fit that width — neither is free to be whatever looks
+        right alone, which is why this type scale is not the homepage's.
+
+        A `fr` grid column was the obvious way to say it and was the wrong one:
+        the column then inherits whatever min-content the widest unbreakable
+        thing in it happens to be, which moves the headline's line break with the
+        font stack. A stated width cannot. The collage takes the rest, and
+        `min-w-0` is what lets it shrink inside that remainder rather than
+        forcing the copy narrower.
       */}
-      <Container className="relative grid items-center gap-14 pb-24 pt-14 sm:pb-32 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-36 lg:pt-24">
-        <div>
+      <Container className="relative flex flex-col items-start gap-14 pb-24 pt-14 sm:pb-32 sm:pt-16 lg:flex-row lg:items-center lg:gap-12 lg:pb-36 lg:pt-20">
+        <div className="lg:w-[31rem] lg:shrink-0">
           <Reveal>
-            <p className="inline-flex items-center gap-2.5 rounded-full border border-ink-700 bg-ink-900/70 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-brand-200 backdrop-blur">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-500" />
+            <p className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-white/5 px-4 py-2 text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-brand-100 backdrop-blur">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-500" />
               How it works
             </p>
           </Reveal>
 
           <Reveal delay={80}>
-            <h1 className="mt-6 text-[2.6rem] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-6xl lg:text-[4.1rem]">
-              Finding a tutor is{' '}
-              <span className="bg-gradient-to-r from-brand-300 via-brand-400 to-accent-300 bg-clip-text text-transparent">
-                simple &amp; fast
+            {/*
+              Split across two lines on purpose, so the promise breaks after
+              "tutor" the way the sentence reads rather than wherever the column
+              happens to end. The trailing space is real: it keeps the accessible
+              name "Finding a tutor is simple & fast" instead of running the two
+              lines together, and it collapses at the line end.
+
+              Each size below is the largest one at that breakpoint that still fits
+              "Finding a tutor" on one line in a `0.8fr` column.
+            */}
+            <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.035em] text-white sm:text-[3.2rem] lg:text-[3.4rem] xl:text-[3.7rem]">
+              <span className="block">Finding a tutor{' '}</span>
+              <span className="block">
+                is <span className="text-brand-400">simple</span> &amp;{' '}
+                <span className="text-accent-500">fast</span>
               </span>
             </h1>
           </Reveal>
 
           <Reveal delay={160}>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-300">
+            <p className="mt-6 text-[1.05rem] leading-relaxed text-ink-200">
               Tedor Tutors takes the guesswork out of finding expert help. Three steps and you
               are learning — no long searches, no cold emails, no wasted time.
             </p>
           </Reveal>
 
           <Reveal delay={240}>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+            {/*
+              `flex-wrap` so that on a font stack wider than this one the two
+              buttons drop to a second row rather than the row overflowing, and
+              `whitespace-nowrap` on the labels so that when it does, it is the
+              row that breaks and never a button's own words.
+            */}
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              {/*
+                The same pair of weights the homepage hero uses: one filled orange
+                action, one outlined beside it. Two pages sharing a hero layout
+                should not have to be told separately that the orange is the
+                action.
+              */}
               <Link
                 to="/request-tutor"
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 px-7 py-3.5 text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgba(245,128,31,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-accent-400 hover:shadow-[0_18px_36px_-14px_rgba(245,128,31,0.95)]"
+                className="tt-cta tt-cta--primary group whitespace-nowrap"
               >
                 Get started — it&apos;s free
                 <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
-              <Link
-                to="/tutors"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-ink-700 px-7 py-3.5 text-base font-semibold text-ink-100 transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-brand-600 hover:bg-ink-800 hover:text-white"
-              >
+              <Link to="/tutors" className="tt-cta tt-cta--outline whitespace-nowrap">
                 Browse tutors
               </Link>
             </div>
           </Reveal>
 
           <Reveal delay={320}>
-            <ul className="mt-9 grid gap-3 sm:grid-cols-1">
+            <ul className="mt-9 grid gap-3.5 sm:grid-cols-1">
               {HERO_TRUST_POINTS.map((point) => (
-                <li key={point} className="flex items-start gap-3 text-[0.95rem] text-ink-300">
+                <li key={point} className="flex items-start gap-3 text-[0.95rem] text-ink-200">
                   <span
                     aria-hidden="true"
-                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-brand-300"
+                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white"
                   >
                     <CheckIcon className="h-3 w-3" />
                   </span>
@@ -118,64 +156,8 @@ export function HowItWorksHero() {
           </Reveal>
         </div>
 
-        {/*
-          The people. Three elements in one grid column — the learner, the tutor
-          in a ring, and the request card — overlapped with percentage margins so
-          the whole composition rescales as one unit and cannot leave its column
-          at any width. See the overlap note in HowItWorks.css.
-        */}
-        <Reveal delay={200} className="hiw-visual">
-          <span aria-hidden="true" className="tt-shape tt-shape--square" />
-          <span aria-hidden="true" className="tt-shape tt-shape--bar" />
-
-          <figure className="hiw-visual-main">
-            <div className="tt-photo aspect-[4/5]">
-              <img
-                src={heroPhotoSrc(learner)}
-                alt={learner.alt}
-                width={400}
-                height={500}
-                loading="eager"
-                decoding="async"
-                style={{ objectPosition: learner.objectPosition }}
-              />
-            </div>
-            <figcaption className="tt-chip">
-              <span aria-hidden="true" className="tt-chip-dot" />
-              {learner.label}
-            </figcaption>
-          </figure>
-
-          <figure className="hiw-visual-card" aria-hidden="true">
-            <div className="hiw-rail">
-              <p className="hiw-rail-row">
-                <span className="hiw-rail-dot" />
-                Request received
-              </p>
-              <p className="hiw-rail-row">
-                <span className="hiw-rail-dot" />
-                Read by our team
-              </p>
-              <p className="hiw-rail-row hiw-rail-row--current">
-                <span className="hiw-rail-dot" />
-                Tutor proposed
-              </p>
-            </div>
-          </figure>
-
-          <figure className="hiw-visual-badge">
-            <div className="tt-photo tt-photo--round aspect-square">
-              <img
-                src={heroPhotoSrc(tutor)}
-                alt={tutor.alt}
-                width={400}
-                height={500}
-                loading="lazy"
-                decoding="async"
-                style={{ objectPosition: tutor.objectPosition }}
-              />
-            </div>
-          </figure>
+        <Reveal delay={200} className="min-w-0 flex-1">
+          <HeroCollage />
         </Reveal>
       </Container>
     </section>

@@ -5,13 +5,60 @@ import { Container, PageShell } from '@/components/layout/PageShell'
 import { Button } from '@/components/ui/Button'
 
 import { buildTutorSearchParams, listTutors } from './tutors.api'
-import { DEFAULT_TUTOR_PAGE_SIZE, TUTOR_SORT_OPTIONS } from './tutors.types'
-import type { TutorCardDTO, TutorFilters, TutorPagination, TutorSortOption } from './tutors.types'
+import {
+  DEFAULT_TUTOR_PAGE_SIZE,
+  TEACHING_MODES,
+  TEACHING_MODE_LABELS,
+  TUTOR_SORT_OPTIONS,
+} from './tutors.types'
+import type {
+  TeachingMode,
+  TutorCardDTO,
+  TutorFilters,
+  TutorPagination,
+  TutorSortOption,
+} from './tutors.types'
 import { TutorCard } from './components/TutorCard'
 import { FilterPanel } from './components/FilterPanel'
 import { EmptyState } from './components/EmptyState'
 import { RequestTutorPanel } from './components/RequestTutorPanel'
 import { useAsyncData } from '@/lib/useAsyncData'
+
+/**
+ * A teaching mode read from the URL, or undefined when it names nothing real.
+ *
+ * The one param here that has to be checked rather than cast, and the reason is
+ * what a cast costs. `mode` is a closed enum on both sides — the API accepts
+ * `ONLINE`, `IN_PERSON` and `BOTH` and nothing else — so any other value forwarded
+ * verbatim brings back a 400 and the visitor gets "Invalid query parameters." over
+ * the *whole* directory, with no tutors and no filters, from a URL that looks
+ * almost right. A bad bookmark, an old link or three letters typed into the address
+ * bar is enough.
+ *
+ * Read the way a visitor writes it as well as the way the API stores it. "Online" is
+ * the label printed on the control, so it is what somebody editing the URL is most
+ * likely to type; `IN_PERSON` is what the app itself writes. Both resolve, and
+ * anything unrecognised is dropped rather than passed on — so a stray param costs
+ * that one filter instead of the page.
+ *
+ * `sort` below is checked for exactly the same reason, and `level` deliberately is
+ * not: the server matches it as free text, so a level the database holds and this
+ * file does not know about is a legitimate value, not a broken link.
+ */
+function modeFromParam(raw: string | null): TeachingMode | undefined {
+  if (!raw) return undefined
+
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+
+  const upper = trimmed.toUpperCase()
+  if ((TEACHING_MODES as readonly string[]).includes(upper)) return upper as TeachingMode
+
+  // The labels, matched case-insensitively: "Online", "in person", "Online & in person".
+  return TEACHING_MODES.find(
+    (mode) => TEACHING_MODE_LABELS[mode].toLowerCase() === trimmed.toLowerCase(),
+  )
+}
 
 function filtersFromParams(params: URLSearchParams): TutorFilters {
   const filters: TutorFilters = {}
@@ -21,8 +68,8 @@ function filtersFromParams(params: URLSearchParams): TutorFilters {
   if (subject) filters.subject = subject
   const level = params.get('level')
   if (level) filters.studentLevel = level as TutorFilters['studentLevel']
-  const mode = params.get('mode')
-  if (mode) filters.mode = mode as TutorFilters['mode']
+  const mode = modeFromParam(params.get('mode'))
+  if (mode) filters.mode = mode
   const location = params.get('location')
   if (location) filters.location = location
   const language = params.get('language')

@@ -9,7 +9,11 @@ import '../brand/surfaces.css'
  *
  * Two doors, deliberately: most visitors arrived to find a tutor, and a smaller
  * number arrived to teach one. Neither is styled as the secondary option that
- * does not matter.
+ * does not matter — but only one of them is filled, and it is the orange the rest
+ * of the site fills its primary action with.
+ *
+ * The panel is `.tt-panel`, the same navy the hero is, so the page opens and
+ * closes on one colour rather than on two shades of it.
  *
  * Requirements: 10.1, 10.2, 10.3, 10.4, 10.5
  */
@@ -17,8 +21,8 @@ export function CTASection() {
   return (
     <section className="bg-white pb-16 sm:pb-20 lg:pb-24">
       <Container>
-        <Reveal className="tt-hero relative isolate overflow-hidden rounded-3xl px-6 py-14 sm:px-12 sm:py-16 lg:px-16">
-          <div aria-hidden="true" className="tt-grid" />
+        <Reveal className="tt-panel rounded-3xl px-6 py-14 sm:px-12 sm:py-16 lg:px-16">
+          <div aria-hidden="true" className="tt-facets" />
 
           <div className="relative max-w-2xl">
             <h2 className="text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
@@ -30,13 +34,13 @@ export function CTASection() {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link to="/tutors" className="group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-brand-800 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-brand-50">
+              <Link to="/tutors" className="tt-cta tt-cta--primary group">
                 Find a Tutor
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-200 group-hover:translate-x-1">
                   <path d="M2 8h11" /><path d="M9 4l4 4-4 4" />
                 </svg>
               </Link>
-              <Link to="/become-a-tutor" className="inline-flex items-center justify-center rounded-xl border border-brand-500/60 px-6 py-3.5 text-base font-semibold text-white transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white/10">
+              <Link to="/become-a-tutor" className="tt-cta tt-cta--outline">
                 Become a Tutor
               </Link>
             </div>

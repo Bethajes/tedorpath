@@ -10,7 +10,9 @@
 
    THE CLASSES
      .tt-hero      the deep-navy surface: azure washes, no hard edge
-     .tt-grid      the blueprint grid behind it, masked so it fades out
+     .tt-panel     the same navy, inset as a rounded panel on white
+     .tt-cta       one button shape, at three weights (see below)
+     .tt-facets    the faceted field behind it, masked so it fades out
      .tt-path      the rising brand line that finishes in the orange dart
      .tt-fade      the hand-off from navy to the white section underneath
      .tt-dots      the faint dotted field for light sections
@@ -45,42 +47,148 @@
 
   /* --- The navy surface ----------------------------------------------------- */
 
-  .tt-hero {
+  /*
+   * ONE RECIPE, TWO NAMES.
+   *
+   * `.tt-hero` is the navy as a full-bleed opening section; `.tt-panel` is the
+   * same navy inset as a rounded panel on a white section. They are declared
+   * together on purpose: a second, hand-written navy gradient is exactly how the
+   * closing panel on one page drifted a shade away from the hero on another, and
+   * "the dark band" now resolves to a single rule that both spellings share. The
+   * radius, padding and size of a panel stay in utilities, where they belong.
+   */
+  .tt-hero,
+  .tt-panel {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    /* The navy the whole site is anchored to, with two azure washes placed where
-       the eye starts and where the copy ends. Slightly lifted off pure black so
-       the blues in the geometry stay visible against it. */
+    /*
+     * The navy the whole site is anchored to: a deep base gradient running from
+     * the near-black bottom left up to the brand blue at the top right, with the
+     * two azure washes on top of it for depth. Dark where the copy sits, open
+     * where the eye lands — one recipe, so the hero, the closing panels and the
+     * stat band are recognisably the same surface rather than three shades of
+     * navy.
+     */
     background:
-      radial-gradient(90% 120% at 78% -10%, #104269 0%, rgba(16, 66, 105, 0) 58%),
-      radial-gradient(70% 90% at 8% 108%, #0b5f9f 0%, rgba(11, 95, 159, 0) 62%),
-      var(--color-ink-950);
+      radial-gradient(90% 120% at 78% -10%, #104269 0%, rgb(16 66 105 / 0) 58%),
+      radial-gradient(70% 90% at 8% 108%, #0b5f9f 0%, rgb(11 95 159 / 0) 62%),
+      linear-gradient(115deg, #041a3d 0%, #062a5c 48%, #0a4aa0 100%);
   }
 
-  /* The blueprint grid. Masked to a soft oval under the headline so the pattern
-     is strongest where the eye starts and gone by the time it reaches the
-     photograph — a full-bleed grid reads as a template, a masked one as a
-     surface. */
-  .tt-grid {
+  /* --- Buttons -------------------------------------------------------------- */
+
+  /*
+   * ONE SHAPE FOR EVERY ACTION ON THE SITE.
+   *
+   * The size, radius, weight, arrow nudge and lift are shared; only the three
+   * weights below differ, and which one a button is comes from where it sits —
+   * not from which page it is on. That is the whole point: the orange "Find a
+   * Tutor" in the navbar, the one on the homepage hero card and the one on the
+   * closing panel are the same control, so a visitor who has learned to click
+   * one has learned to click all three.
+   *
+   *   .tt-cta--primary    the screen's reason for existing. One per screen.
+   *   .tt-cta--secondary  beside it on a light surface: the other door, without
+   *                       pretending to be the main one.
+   *   .tt-cta--outline    beside it on navy, where a white fill would out-shout
+   *                       the orange and steal the emphasis.
+   */
+  .tt-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    border-radius: 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      color 0.2s ease,
+      translate 0.2s ease;
+  }
+
+  .tt-cta:hover {
+    translate: 0 -2px;
+  }
+
+  .tt-cta--primary {
+    background-color: var(--color-accent-500);
+    box-shadow: var(--shadow-action);
+    color: #fff;
+  }
+
+  .tt-cta--primary:hover {
+    background-color: var(--color-accent-400);
+    box-shadow: var(--shadow-action-strong);
+  }
+
+  .tt-cta--secondary {
+    border: 1px solid var(--color-ink-200);
+    background-color: #fff;
+    color: var(--color-ink-900);
+  }
+
+  .tt-cta--secondary:hover {
+    border-color: var(--color-ink-300);
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-800);
+  }
+
+  .tt-cta--outline {
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+  }
+
+  .tt-cta--outline:hover {
+    border-color: #fff;
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  /*
+   * THE FACETED FIELD.
+   *
+   * What sits behind every navy surface: a large low-poly mesh, lightest toward
+   * the top-right corner and gone by the lower left, so the surface has a
+   * direction and a focal point instead of tiling evenly.
+   *
+   * This replaced a 72px blueprint grid. A grid at that pitch is a texture you
+   * read as a template; facets at this scale read as light falling across a
+   * surface, which is what the identity is — and one pattern for the whole site
+   * beats a grid on the hero and something else again on the panels.
+   *
+   * The mesh is a committed asset rather than inline SVG: it is static, it is
+   * reused on every navy surface, and a background image lets it be cached and
+   * diffed. `/public/brand/hero-facets.svg`, written once by
+   * `generate-hero-facets.mjs` at the repo root.
+   *
+   * The mask is what keeps it a surface rather than wallpaper: strongest where
+   * the eye starts on the right, gone before it reaches the copy on the left.
+   * Contrast stays inside the brand ramp at low alpha, so nothing here can
+   * out-shout a headline.
+   */
+  .tt-facets {
     position: absolute;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(138, 205, 247, 0.09) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(138, 205, 247, 0.09) 1px, transparent 1px);
-    background-size: 72px 72px;
-    -webkit-mask-image: radial-gradient(115% 85% at 50% 0%, #000 0%, transparent 72%);
-    mask-image: radial-gradient(115% 85% at 50% 0%, #000 0%, transparent 72%);
+    background-image: url('/brand/hero-facets.svg');
+    background-repeat: no-repeat;
+    background-position: center top;
+    background-size: cover;
+    -webkit-mask-image: radial-gradient(125% 105% at 80% 4%, #000 0%, rgba(0, 0, 0, 0.5) 46%, transparent 86%);
+    mask-image: radial-gradient(125% 105% at 80% 4%, #000 0%, rgba(0, 0, 0, 0.5) 46%, transparent 86%);
   }
 
-  /* The same grid, centred on a shorter band rather than sitting under a
-     headline. */
-  .tt-grid--band {
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(120% 105% at 50% 50%, #000 0%, transparent 72%);
-    mask-image: radial-gradient(120% 105% at 50% 50%, #000 0%, transparent 72%);
+  /* The same mesh on a short band, where the focal point is off the top edge and
+     the mask is centred rather than anchored to the right. */
+  .tt-facets--band {
+    -webkit-mask-image: radial-gradient(125% 150% at 62% 38%, #000 0%, rgba(0, 0, 0, 0.45) 50%, transparent 88%);
+    mask-image: radial-gradient(125% 150% at 62% 38%, #000 0%, rgba(0, 0, 0, 0.45) 50%, transparent 88%);
   }
 
   /* The logo's own gesture — a line that rises and finishes in an orange arrow —
@@ -283,7 +391,7 @@
   .tt-card:hover {
     transform: translateY(-5px);
     border-color: var(--color-brand-200);
-    box-shadow: 0 26px 50px -32px rgba(18, 26, 36, 0.45);
+    box-shadow: var(--shadow-raise);
   }
 
   .tt-card-icon {

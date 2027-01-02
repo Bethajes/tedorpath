@@ -512,7 +512,7 @@ function Action({ to, label }: { to: string; label: string }) {
   return (
     <Link
       to={to}
-      className="mt-6 inline-flex items-center rounded-lg bg-brand-600 px-5 py-2.5 text-[0.95rem] font-medium text-white transition-colors hover:bg-brand-700"
+      className="mt-6 inline-flex items-center rounded-lg bg-accent-500 px-5 py-2.5 text-[0.95rem] font-medium text-white transition-colors hover:bg-accent-600"
     >
       {label}
     </Link>

@@ -56,7 +56,7 @@ export function BecomeATutorSection() {
           <Reveal delay={100} className="flex flex-col items-start gap-4 lg:items-end">
             <Link
               to="/become-a-tutor"
-              className="group inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgba(245,128,31,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-accent-400"
+              className="group inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 px-6 py-3.5 text-base font-semibold text-white shadow-action transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-accent-400"
             >
               Become a Tutor
               <svg

@@ -1,0 +1,490 @@
+/* ==========================================================================
+   `<HeroCollage />` — the hero's right-hand collage.
+
+   Plain CSS, no animation dependency, and only `translate` and `opacity` are
+   animated, so the whole composition stays on the compositor.
+
+   NO BOX. `.hx` has no background, no border, no radius, and `overflow: visible`.
+   The photographs float directly on the hero's own gradient. This is not a
+   stylistic preference: a masked navy card behind the collage reads as a rounded
+   rectangle that happens to contain photographs, and the whole point of the
+   right-hand column is that the people are on the page, not in a panel.
+
+   THE SKEW. Two variables, `--rot` and `--skew`, set once on `.hx` and read by
+   both halves of every frame:
+
+     .hx-frame        rotate(var(--rot)) skewX(var(--skew))
+     .hx-frame > img  skewX(calc(-1 * var(--skew))) rotate(calc(-1 * var(--rot)))
+
+   The second is the exact matrix inverse of the first — reversed order, opposite
+   signs — so the photograph comes out square while the frame leans, and there is
+   no second pair of numbers to keep in step. Because the inverse pulls the
+   picture's own corners back out of the frame's parallelogram, the image is 140%
+   of the frame's box: enough over-cover that the skew's displacement can never
+   reach an edge and show background through it.
+
+   THE GAPS. The frames overlap on purpose; that is what makes them read as one
+   arrangement rather than as three pictures side by side. So the separation
+   between any two that touch is a border in the hero's own navy — a slice of
+   background between them that reads as a gap without moving a single box. The
+   faint white rim the design also calls for is an inset shadow rather than a
+   second border, because a frame can only wear one `border`.
+
+   THE VIEWBOX. The arcs' SVG uses `0 0 1200 1000` with
+   `preserveAspectRatio="none"`, which is the wrapper's own 1.2:1 — so one unit in
+   the viewBox is one percent of the composition, and an arc can be placed by
+   reading its coordinates as percentages. `none` is what makes that true at every
+   width; it also means the strokes stretch with the box, which at the two
+   breakpoints this runs at is a difference nobody can see.
+
+   POINTERS. `.hx-tiles`, `.hx-arcs`, `.hx-plane`, `.hx-signoff` and the blob are
+   all `pointer-events: none`. Nothing in this file is interactive, and a
+   decoration that intercepts a pointer aimed at a photograph is a bug.
+
+   REDUCED MOTION. `index.css` collapses durations globally; the block at the
+   bottom stops the floating outright, leaving the collage as a still picture —
+   the arrangement is the content, and the movement only keeps the eye moving.
+   ========================================================================== */
+
+@layer components {
+
+  .hx {
+    /*
+      The two numbers the whole composition hangs on. Changing either re-leans
+      every frame and re-squares every photograph, because each is read twice —
+      once forward by the frame, once inverted by the image inside it.
+    */
+    --rot: -8deg;
+    --skew: -14deg;
+    --radius: 36px;
+
+    /* The hero's own navy, which the frames' gap borders are cut from. */
+    --hx-ground: #041a3d;
+    /* The one warm colour in the composition. */
+    --hx-warm: #f97316;
+
+    position: relative;
+    /* See `.hx-signoff`: the sign-off is sized in `cqi` against this box. */
+    container-type: inline-size;
+    width: 100%;
+    /* Deliberately uncapped and un-centred: the collage fills the whole column it
+       is given, because a capped collage next to a wide text column leaves a
+       band of empty navy that reads as a mistake in the grid. */
+    aspect-ratio: 1.2 / 1;
+    /* Photographs need room to be recognisable. Below this the faces stop being
+       faces, so the box holds its height and the composition tightens instead. */
+    min-height: 560px;
+    overflow: visible;
+  }
+
+  /* --- The ground under the main frame --------------------------------------- */
+
+  /*
+    The only shape here that is not a photograph, and deliberately not a box: one
+    large soft mass with an asymmetric radius, sitting behind the main frame and
+    peeking out past its left and bottom edges. It gives the stack a ground to
+    stand on without drawing a rectangle around the composition.
+  */
+  .hx-blob {
+    position: absolute;
+    z-index: 1;
+    left: -4%;
+    top: 14%;
+    width: 62%;
+    height: 78%;
+    pointer-events: none;
+    border-radius: 50% 40% 55% 45%;
+    background: radial-gradient(circle at 30% 30%, #0b4a9e, #04224f 70%);
+  }
+
+  /* --- The frames ------------------------------------------------------------ */
+
+  /*
+    `transform` rather than the `rotate`/`skew` properties: these are two
+    transforms composed into one matrix and the pair has to be written as a single
+    list.
+
+    The `border` is the gap, in the hero's own navy. The faint white rim is an
+    inset shadow, because a frame can only carry one border and the gap matters
+    more than the rim.
+  */
+  .hx-frame {
+    position: absolute;
+    margin: 0;
+    overflow: hidden;
+    border: 6px solid var(--hx-ground);
+    border-radius: var(--radius);
+    box-shadow:
+      0 30px 60px rgb(0 0 0 / 0.45),
+      inset 0 0 0 2px rgb(255 255 255 / 0.08);
+    transform: rotate(var(--rot)) skewX(var(--skew));
+  }
+
+  /*
+    The inverse, in the opposite order, from the same variables.
+
+    `top`/`left` at 50% plus `translate(-50%, -50%)` is what centres the
+    over-sized image without a `transform-origin` conversation; `translate` comes
+    first in the list so it moves the already-skewed box rather than the raw image.
+
+    `object-position: center 30%` biases the crop upward. All three photographs are
+    square and every frame is wider than it is tall, so `cover` crops height and
+    not width — which means this one value has to keep all three faces in frame,
+    and 30% is where they are. It is the first thing to change if a photograph is
+    ever swapped for one whose subject sits elsewhere.
+  */
+  .hx-frame > img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 140%;
+    height: 140%;
+    max-width: none;
+    object-fit: cover;
+    object-position: center 30%;
+    transform:
+      translate(-50%, -50%)
+      skewX(calc(-1 * var(--skew)))
+      rotate(calc(-1 * var(--rot)));
+  }
+
+  /* The subject: the largest frame, and the anchor the other two lean on. */
+  .hx-frame--main {
+    z-index: 2;
+    left: 0;
+    top: 2%;
+    width: 72%;
+    height: 82%;
+  }
+
+  /*
+    The tutor, hung across the main frame's right edge. The nominal boxes overlap
+    by nine percent; the 6px border turns that overlap into a visible gap, and the
+    skew is what carries its upper-left corner across the main frame's edge so the
+    two read as leaning together rather than as adjacent rectangles.
+  */
+  .hx-frame--top {
+    z-index: 3;
+    left: 63%;
+    top: 13%;
+    width: 29%;
+    height: 31%;
+  }
+
+  /* The lesson, below the tutor and further left, so the right edge steps. */
+  .hx-frame--bot {
+    z-index: 3;
+    left: 55%;
+    top: 48%;
+    width: 33%;
+    height: 34%;
+  }
+
+  /* --- The orange marks ------------------------------------------------------ */
+
+  .hx-arcs {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    color: var(--hx-warm);
+  }
+
+  .hx-arcs > path {
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    /* The viewBox stretches with the box, so the stroke would too; vector-effect
+       pins it back to 3px of screen rather than 3 units of a stretched space. */
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* --- The plane ------------------------------------------------------------- */
+
+  .hx-plane {
+    position: absolute;
+    z-index: 5;
+    left: 83%;
+    top: 1%;
+    width: 70px;
+    pointer-events: none;
+    rotate: -10deg;
+    color: var(--hx-warm);
+  }
+
+  .hx-plane > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* The line it flew along. Dashed, because a solid stroke behind a plane reads
+     as a second object rather than as motion. */
+  .hx-plane-trail {
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 5 7;
+    opacity: 0.7;
+  }
+
+  /* The fold, in the navy the plane is flying over, so the two halves of the
+     glyph read as two halves rather than as one solid shape. */
+  .hx-plane-fold {
+    stroke: var(--hx-ground);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+
+  /* --- The tiles ------------------------------------------------------------- */
+
+  /*
+    Four, on the edges of the photographs rather than over their middles — a tile
+    on a face hides the one thing the photograph is there to show. Each is
+    anchored to a percentage of the composition and centred on that anchor, so it
+    keeps its relationship to the pictures at every width instead of drifting a
+    fixed number of pixels away as the box scales.
+  */
+  .hx-tiles {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .hx-tile {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    /* Centred on the tile's own anchor, so `left`/`top` name the middle of the
+       tile rather than its corner. */
+    translate: -50% -50%;
+  }
+
+  .hx-tile-face {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    color: #fff;
+    box-shadow: 0 14px 26px -10px rgb(4 26 61 / 0.7);
+    animation: hx-float 4s ease-in-out infinite;
+  }
+
+  .hx-tile-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  /*
+    π as text. A stroked approximation of the Greek letter in a 24×24 grid comes
+    out looking like a T; the character itself does not have that problem, and it
+    is one glyph either way.
+  */
+  .hx-tile-pi {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  /*
+    The label.
+
+    The shadow is doing real work, not decorating: the labels sit where a word
+    lands partly on a photograph and partly on navy, and white type on a face is
+    unreadable without it. A tight shadow for the glyph's own edges and a wide one
+    to carry the word off whatever is behind it is what lets one label survive
+    both.
+  */
+  .hx-tile-label {
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-shadow:
+      0 1px 2px rgb(4 26 61 / 0.9),
+      0 2px 12px rgb(4 26 61 / 0.95);
+  }
+
+  /*
+    PLACEMENT. On the photographs' edges: Mathematics over the main frame's
+    top-left, Programming past the tutor frame's right edge, Science and Languages
+    along the main frame's lower edge. Two blues, a purple and the site's one
+    orange, as gradients — four flat fills at one size read as four unrelated
+    swatches rather than as four tiles of a set.
+  */
+  .hx-tile--mathematics {
+    left: 19%;
+    top: 4%;
+  }
+
+  .hx-tile--mathematics .hx-tile-face {
+    background: linear-gradient(140deg, #3b82f6, #2563eb);
+  }
+
+  .hx-tile--programming {
+    left: 90%;
+    top: 31%;
+  }
+
+  .hx-tile--programming .hx-tile-face {
+    background: linear-gradient(140deg, #3b82f6, #1d4ed8);
+  }
+
+  .hx-tile--science {
+    left: 12%;
+    top: 78%;
+  }
+
+  .hx-tile--science .hx-tile-face {
+    background: linear-gradient(140deg, #7c3aed, #4f46e5);
+  }
+
+  .hx-tile--languages {
+    left: 46%;
+    top: 79%;
+  }
+
+  .hx-tile--languages .hx-tile-face {
+    background: linear-gradient(140deg, #fb923c, #f97316);
+  }
+
+  /* --- The sign-off ---------------------------------------------------------- */
+
+  /*
+    Below the photographs, on bare background, and hugging its own words rather
+    than the column: the orange rule underneath is `width: 100%` of this box, and
+    a rule stretched across the composition reads as a divider between two things
+    rather than as an underline.
+
+    SIZED IN `cqi`, NOT IN PIXELS, and this is a correction rather than a flourish.
+    The sign-off sits at `left: 62%` of a box that runs from about 335px on a
+    phone to about 700px on a desktop, so the room it has is a percentage while a
+    fixed 34px is not: at the small end the two words no longer fit on one line
+    each and the tagline breaks into three, and at the large end it floats short
+    of the frame's corner. Measuring the type against the box it sits in is what
+    makes the two lines stay two lines at every width. `.hx` is therefore an
+    inline-size container; `width: 100%` and `aspect-ratio` mean its own size
+    never depends on its contents, so the containment costs nothing.
+  */
+  .hx-signoff {
+    position: absolute;
+    z-index: 5;
+    left: 62%;
+    top: 86%;
+    display: grid;
+    justify-items: start;
+    width: fit-content;
+    margin: 0;
+    pointer-events: none;
+    color: #fff;
+    font-family: var(--font-script);
+    font-size: clamp(1rem, 5.2cqi, 2.25rem);
+    line-height: 1.12;
+    text-align: left;
+    rotate: -8deg;
+    transform-origin: left top;
+    text-shadow: 0 2px 14px rgb(4 26 61 / 0.7);
+  }
+
+  /*
+    `nowrap` on the line, not on the box: each of the two is a finished phrase and
+    neither should break across lines, but the pair should still be free to move as
+    a block if it ever has to.
+  */
+  .hx-signoff-line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .hx-signoff-rule {
+    display: block;
+    width: 100%;
+    height: 0.6rem;
+    margin-top: 0.25rem;
+    color: var(--hx-warm);
+  }
+
+  /* --- Motion ---------------------------------------------------------------- */
+
+  /*
+    Six pixels of drift, on `translate` rather than `transform` so it composes
+    with the tiles' centring offset above instead of replacing it.
+  */
+  @keyframes hx-float {
+    0%,
+    100% {
+      translate: -50% -50%;
+    }
+
+    50% {
+      translate: -50% calc(-50% - 6px);
+    }
+  }
+
+  /* --- Responsive ------------------------------------------------------------ */
+
+  /*
+    Below `lg` the hero stacks, so the collage gets the full width of the page and
+    the composition simply gets bigger — the same percentages, a squarer box.
+  */
+  @media (max-width: 1023px) {
+    .hx {
+      aspect-ratio: 1.1 / 1;
+      min-height: 0;
+      /* The frames overlap more on a squarer box, so the gap border is trimmed
+         rather than the percentages being rewritten. */
+      --radius: 30px;
+    }
+
+    .hx-frame {
+      border-width: 5px;
+    }
+  }
+
+  /*
+    Below `sm` there is no navy left to cross: the composition is almost all
+    photograph, so a curve behind it is a curve behind it and nothing else. The
+    tiles come down to 48px for the same reason — four 60px tiles on a 340px-wide
+    composition land on faces.
+  */
+  @media (max-width: 639px) {
+    .hx-arcs,
+    .hx-plane {
+      display: none;
+    }
+
+    .hx-tile-face {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+    }
+
+    .hx-tile-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .hx-tile-pi {
+      font-size: 24px;
+    }
+
+    .hx-signoff {
+      left: 62%;
+      font-size: 26px;
+    }
+  }
+
+  /* --- Reduced motion -------------------------------------------------------- */
+
+  @media (prefers-reduced-motion: reduce) {
+    .hx-tile-face {
+      animation: none !important;
+    }
+  }
+}

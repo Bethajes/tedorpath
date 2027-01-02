@@ -1,10 +1,9 @@
-import { Link } from 'react-router-dom'
 
 import { Container } from '@/components/layout/PageShell'
 import { Reveal } from '@/components/ui/Reveal'
 
+import { HeroCollage } from './HeroCollage'
 import { HeroField } from './HeroField'
-import { HeroVisual } from './HeroVisual'
 import { TutorSearchCard } from './TutorSearchCard'
 
 import '../brand/surfaces.css'
@@ -18,6 +17,12 @@ import '../brand/surfaces.css'
  * are shared in `brand/surfaces.css` rather than restyled per page — so a visitor
  * who lands on either one sees the same brand rather than two pages that happen
  * to share a logo.
+ *
+ * COLOUR IS THE ARGUMENT HERE TOO. The headline is white with one word in the
+ * orange, the search card's button is the same orange as the navbar's, and the
+ * tiles ringing the photographs climb the brand ramp. That is not decoration
+ * applied on top of a layout: the navy, the blue and the orange are doing the
+ * work of telling a visitor, in the first second, that this is Tedor.
  *
  * The search card IS the primary call to action, not a widget sitting below one.
  * Its submit button is labelled "Find a Tutor" and it navigates to the directory
@@ -34,7 +39,7 @@ import '../brand/surfaces.css'
 export function Hero() {
   return (
     <section className="tt-hero">
-      <div aria-hidden="true" className="tt-grid" />
+      <div aria-hidden="true" className="tt-facets" />
 
       {/*
         The subject matter, at hairline weight, in the air the composition leaves:
@@ -60,7 +65,6 @@ export function Hero() {
           strokeWidth="2"
           strokeLinecap="round"
         />
-        <path d="M1352 8 1326.6 28.5 1319.6 3.5Z" fill="#f5801f" />
       </svg>
 
       {/* The handoff to the white section underneath. */}
@@ -68,10 +72,18 @@ export function Hero() {
 
       {/*
         Top padding is the hero's air; the bottom is larger on purpose — it
-        reserves the room `.tt-fade` dissolves into, so the hand-off to the white
-        section below never washes out the trust points.
+        reserves the room `.tt-fade` dissolves into.
+
+        THE GRID. The collage is the wider column, at 1.15fr against the text's
+        1fr, and it fills that column end to end. Three photographs with faces in
+        them need more room than a paragraph does, and an earlier 1.05/0.95 split
+        left the collage capped well short of its column — a band of empty navy
+        beside it that read as a mistake in the layout rather than as air. The
+        container is widened to 1400px for the same reason: at 1280 the faces in
+        the right-hand column were being rendered at about two thirds of the size
+        they are drawn at.
       */}
-      <Container className="relative grid items-center gap-14 pb-24 pt-14 sm:pb-32 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-36 lg:pt-20">
+      <Container className="relative grid max-w-[1400px] items-center gap-14 pb-24 pt-14 sm:pb-32 sm:pt-16 lg:grid-cols-[1fr_1.15fr] lg:gap-12 lg:pb-36 lg:pt-20">
         <div>
           <Reveal>
             <p className="inline-flex items-center gap-2.5 rounded-full border border-ink-700 bg-ink-900/70 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-brand-200 backdrop-blur">
@@ -81,13 +93,17 @@ export function Hero() {
           </Reveal>
 
           <Reveal delay={80}>
-            <h1 className="mt-6 text-[2.6rem] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-6xl lg:text-[4.1rem]">
+            {/*
+              The size is set so the headline breaks after "tutor." and not after
+              "the". With the collage taking the wider column, the text column is
+              about 590px at this breakpoint, and "Find the right tutor." needs
+              roughly 600px at 4.1rem — so 3.9rem is the largest size that keeps
+              the intended three-line break rather than a four-line one.
+            */}
+            <h1 className="mt-6 text-[2.6rem] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-6xl lg:text-[3.9rem]">
               Find the right tutor.
               <br />
-              Move toward your{' '}
-              <span className="bg-gradient-to-r from-brand-300 via-brand-400 to-accent-300 bg-clip-text text-transparent">
-                goals.
-              </span>
+              Move toward your <span className="text-accent-500">goals.</span>
             </h1>
           </Reveal>
 
@@ -103,47 +119,16 @@ export function Hero() {
               <TutorSearchCard />
             </div>
           </Reveal>
-
-          <Reveal delay={300}>
-            <p className="text-[0.95rem] text-ink-300">
-              Teaching something? Applications are reviewed before a profile goes live.
-            </p>
-            <div className="mt-4">
-              <Link
-                to="/become-a-tutor"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-ink-700 px-6 py-3 text-[0.95rem] font-semibold text-ink-100 transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-brand-600 hover:bg-ink-800 hover:text-white"
-              >
-                Become a Tutor
-              </Link>
-            </div>
-          </Reveal>
-
-          <Reveal delay={360}>
-            <ul className="mt-8 grid gap-3">
-              {TRUST_POINTS.map((point) => (
-                <li key={point} className="flex items-start gap-3 text-[0.95rem] text-ink-300">
-                  <span
-                    aria-hidden="true"
-                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-brand-300"
-                  >
-                    <CheckIcon className="h-3 w-3" />
-                  </span>
-                  {point}
-                </li>
-              ))}
-            </ul>
-          </Reveal>
         </div>
 
-        <div className="lg:pl-2">
+        <div>
           {/*
-            The right-hand composition: three photographs of a learner, a tutor
-            and a lesson, layered. The people are the argument on this side of
-            the hero — there is no diagram, no panel and no card that is not a
-            photograph competing with them (Requirements 2.6, 2.9).
+            The right-hand composition. It carries no container of its own — no
+            panel, no background, no border — so the photographs sit directly on
+            the hero's gradient. See `HeroCollageFrames.css`.
           */}
           <Reveal delay={200}>
-            <HeroVisual />
+            <HeroCollage />
           </Reveal>
         </div>
       </Container>
@@ -151,33 +136,3 @@ export function Hero() {
   )
 }
 
-/**
- * Factual, checkable reasons to start here — deliberately no numbers.
- *
- * Nothing here is a statistic. The strip below the hero carries the real counts
- * from the API, and a trust point that quietly implied a scale claim would
- * undercut it. Requirement 2.8.
- */
-const TRUST_POINTS = [
-  'Reviewed by our team, not an algorithm',
-  'Online or in person, wherever you are',
-  'School, university, professional skills and exam preparation',
-]
-
-/** A tick in a filled circle, matching the trust list's weight. */
-function CheckIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M5 12.5 9.5 17 19 7" />
-    </svg>
-  )
-}

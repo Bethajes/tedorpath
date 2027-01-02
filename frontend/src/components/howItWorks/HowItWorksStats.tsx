@@ -9,8 +9,6 @@ import { statDisplayValue } from '@/lib/publicStats'
 
 import { STAT_DEFINITIONS } from './howItWorksContent'
 
-import './HowItWorks.css'
-
 /**
  * The trust band: what the platform actually looks like right now.
  *
@@ -57,7 +55,7 @@ export function HowItWorksStats() {
       aria-labelledby="hiw-stats-heading"
       className="tt-hero relative isolate overflow-hidden border-y border-brand-900/50 py-16 sm:py-20 lg:py-24"
     >
-      <div aria-hidden="true" className="tt-grid tt-grid--band" />
+      <div aria-hidden="true" className="tt-facets tt-facets--band" />
 
       <Container className="relative">
         <SectionHeading

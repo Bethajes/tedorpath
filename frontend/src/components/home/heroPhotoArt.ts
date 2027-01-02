@@ -26,7 +26,7 @@ export type PlaceholderScene = 'study' | 'teach' | 'online'
 const VIEW_BOX = 'viewBox="0 0 400 500" width="400" height="500"'
 
 /** Shared paper tint, so the three frames read as one set. */
-const GROUND = '#eef7fe'
+const GROUND = '#eff8fe'
 const HALO = '#dcf0fd'
 const RULE = '#bce1fb'
 const WARM = '#ffa564'

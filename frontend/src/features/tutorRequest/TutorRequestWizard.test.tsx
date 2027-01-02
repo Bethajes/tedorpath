@@ -364,26 +364,57 @@ describe('step one — country', () => {
     await expect(stepHeading(/what level are you studying at/i)).resolves.toBeInTheDocument()
   })
 
-  it('says which of a tutor\'s prices the country will show', async () => {
-    // The consequence of the answer, stated before the request is sent rather than
-    // discovered afterwards. Ethiopia is the local market, so it is the birr price;
-    // everywhere else is the international one.
+  it('says nothing about currency or prices on this step', async () => {
+    /*
+     * The step is a question and a picker. That is all.
+     *
+     * It used to carry an info box restating the consequence of the answer — "For
+     * Ethiopia we will use Ethiopian Birr (ETB). Budgets will be shown in ETB and
+     * lesson times in Africa/Addis_Ababa. You will be shown tutors' Ethiopian rates,
+     * in birr. Nothing is converted." It was accurate, and it was four sentences of
+     * currency mechanics standing between somebody and the question they were asked.
+     *
+     * The consequences are still real and still happen — the budget step offers ETB,
+     * the timezone is applied, and the request is stored with the market it belongs
+     * to, each verified by its own test. None of that needs narrating here, and a
+     * paragraph explaining conversion on the one screen where the visitor is simply
+     * choosing where they live read as a warning about a system they were not
+     * misusing.
+     *
+     * The hint under the field still says why the question is being asked, in one
+     * line, which is the amount of explanation this step needs.
+     */
     const { user } = await renderWizard()
 
-    expect(screen.getByText(/ethiopian rates, in birr/i)).toBeInTheDocument()
+    for (const gone of [
+      /we will use ethiopian birr/i,
+      /budgets will be shown in/i,
+      /lesson times in/i,
+      /nothing is converted/i,
+      /ethiopian rates, in birr/i,
+      /international rates, in dollars/i,
+    ]) {
+      expect(screen.queryByText(gone)).toBeNull()
+    }
 
+    // Changing the country does not bring the box back.
     await chooseCountry(user, 'United States')
-    expect(screen.getByText(/international rates, in dollars/i)).toBeInTheDocument()
-  })
 
-  it('names the currency the country will use, before it is chosen', async () => {
-    const { user } = await renderWizard()
+    for (const gone of [/we will use/i, /budgets will be shown in/i, /lesson times in/i]) {
+      expect(screen.queryByText(gone)).toBeNull()
+    }
 
-    await chooseCountry(user, 'Ethiopia')
-
-    expect(
-      await screen.findByText(/we will use ethiopian birr \(etb\)/i),
-    ).toBeInTheDocument()
+    // The consequence still happens: the budget step offers dollars for the US. The
+    // steps in between are filled with valid answers rather than clicked through, so
+    // a change to any of them surfaces here as a failure instead of quietly needing
+    // one more Continue.
+    // A level is needed for the US curriculum, since the helper takes one. The
+    // country is re-chosen here because `throughMode` runs the whole journey from the
+    // country step, and this test already walked the country step on its own above.
+    await throughMode(user, { country: 'United States', level: /^high school/i })
+    await throughAvailability(user)
+    await advanceTo(user, /what budget/i)
+    expect(await screen.findByRole('combobox', { name: /^Currency/ })).toHaveValue('USD')
   })
 })
 

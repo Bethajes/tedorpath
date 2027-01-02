@@ -85,6 +85,67 @@ async function seedProfile(overrides = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// A mistyped id is a missing profile, not an outage
+// ---------------------------------------------------------------------------
+
+describe('GET /api/tutors/:id with an unusable id', () => {
+  /*
+   * Found by typing the URL in the address bar with one character missing.
+   *
+   * Prisma answers an id it cannot cast with a database-level type error, which the
+   * handler caught as a 500: the page said "Something went wrong", the browser
+   * console held a stack trace, and every mistyped or truncated link put a fault in
+   * the error log that looks like a server problem. It is a 404 — the URL never
+   * identified a tutor.
+   */
+  const unusable = [
+    ['one character short of a real id', '88076fd-a21b-4015-bf93-bcb097cbd166'],
+    ['not a uuid at all', 'aster'],
+    ['a slug rather than an id', 'demo-tutor-1'],
+    ['a SQL injection attempt', "' OR 1=1 --"],
+  ]
+
+  for (const [why, id] of unusable) {
+    it(`answers 404 rather than 500 when the id is ${why}`, async () => {
+      const { status, body } = await api(`/api/tutors/${encodeURIComponent(id)}`)
+
+      assert.equal(status, 404, `expected a 404 for ${JSON.stringify(id)}, got ${status}`)
+      assert.equal(body.error.code, 'NOT_FOUND')
+      // Nothing about the database in the message a visitor sees.
+      assert.doesNotMatch(body.error.message, /uuid|invalid input|postgresql/i)
+    })
+  }
+
+  it('serves the directory, not a 404, for a bare /api/tutors/', async () => {
+    // Not in the table above: there is no such thing as an empty id on this route.
+    // A trailing slash leaves the path at `/api/tutors`, which is the directory — so
+    // it answers 200 with the listing, correctly, and there is nothing to assert
+    // about an id that was never parsed.
+    const { status, body } = await api('/api/tutors/')
+
+    assert.equal(status, 200)
+    assert.ok(Array.isArray(body.data.items))
+  })
+
+  it('still answers 404 for a well-formed id that names nothing', async () => {
+    // A real UUID with no row behind it has always been a 404. The check above must
+    // not have changed that, or the two cases would now be indistinguishable.
+    const { status, body } = await api('/api/tutors/00000000-0000-4000-8000-000000000000')
+
+    assert.equal(status, 404)
+    assert.equal(body.error.code, 'NOT_FOUND')
+  })
+
+  it('still answers 200 for a real id', async () => {
+    const tutor = await seedProfile({ displayName: 'Reachable Tutor' })
+
+    const { status } = await api(`/api/tutors/${tutor.id}`)
+
+    assert.equal(status, 200)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Basic shape and APPROVED-only guarantee
 // ---------------------------------------------------------------------------
 

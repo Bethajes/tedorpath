@@ -7,8 +7,6 @@ import { Reveal } from '@/components/ui/Reveal'
 import { ArrowRightIcon, CheckIcon, ShieldCheckIcon } from './HowItWorksIcons'
 import { PROMISE_POINTS } from './howItWorksContent'
 
-import './HowItWorks.css'
-
 /**
  * The promise, and the photograph that makes it believable.
  *
@@ -80,10 +78,7 @@ export function HowItWorksPromise() {
           </Reveal>
 
           <Reveal delay={200}>
-            <Link
-              to="/request-tutor"
-              className="group mt-9 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3.5 text-base font-semibold text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-brand-700 hover:shadow-[0_14px_30px_-16px_rgba(15,120,196,0.9)]"
-            >
+            <Link to="/request-tutor" className="tt-cta tt-cta--primary group mt-9">
               Request a tutor
               <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
@@ -93,7 +88,7 @@ export function HowItWorksPromise() {
         <Reveal delay={120} className="relative">
           <div aria-hidden="true" className="tt-dots" />
 
-          <div className="tt-photo relative aspect-[4/3] rotate-0 rounded-3xl shadow-[0_34px_70px_-40px_rgba(18,26,36,0.6)]">
+          <div className="tt-photo relative aspect-[4/3] rotate-0 rounded-3xl shadow-raise">
             <img
               src={heroPhotoSrc(session)}
               alt={session.alt}

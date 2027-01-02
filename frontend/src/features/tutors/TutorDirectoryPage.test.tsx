@@ -365,4 +365,48 @@ describe('deep-linking', () => {
       expect(calls.some((u: string) => u.includes('subject=mathematics'))).toBe(true)
     })
   })
+
+  /*
+   * A teaching mode is a closed enum on both sides, so a value the picker cannot
+   * produce used to be forwarded verbatim and answered with a 400. The visitor saw
+   * "Invalid query parameters." over the whole directory — no tutors, no filters —
+   * from a URL that looked nearly right.
+   *
+   * Two ways that happens, both covered: the label form, which is what "Online"
+   * from a `/request-tutor` link or a typed address bar looks like pasted here; and
+   * a value that means nothing at all.
+   */
+  it('accepts a mode written the way the control labels it', async () => {
+    stubApi([makeTutor()])
+    renderPage('/tutors?mode=Online')
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map(([url]) => String(url))
+      expect(calls.some((u) => u.includes('mode=ONLINE'))).toBe(true)
+    })
+
+    expect(await screen.findByText('Alice Tutor')).toBeInTheDocument()
+    expect(screen.queryByText(/invalid query parameters/i)).toBeNull()
+  })
+
+  it('drops a mode that names nothing real, and still lists tutors', async () => {
+    stubApi([makeTutor()])
+    renderPage('/tutors?mode=banana')
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map(([url]) => String(url))
+      expect(calls.some((u) => u.includes('/api/tutors'))).toBe(true)
+    })
+
+    const directoryCalls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((u) => u.includes('/api/tutors'))
+
+    for (const call of directoryCalls) {
+      expect(new URL(call, 'http://localhost').searchParams.get('mode')).toBeNull()
+    }
+
+    expect(await screen.findByText('Alice Tutor')).toBeInTheDocument()
+    expect(screen.queryByText(/invalid query parameters/i)).toBeNull()
+  })
 })

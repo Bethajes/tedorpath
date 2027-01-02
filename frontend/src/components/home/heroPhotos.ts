@@ -73,43 +73,34 @@ export const HERO_PHOTOS: readonly HeroPhoto[] = [
     id: 'learner',
     // The largest frame and the first one the eye lands on after the headline,
     // so it is the one that loads eagerly.
-    src: '/homepage_images/learners-hero.webp',
-    alt: 'A student writing in a notebook at a classroom desk',
+    src: '/homepage_images/learners-hero-new.png',
+    alt: 'A student with natural hair in an orange sweater smiling while writing in a notebook with a laptop open',
     label: 'Student studying',
     ratioClass: 'aspect-[4/5]',
-    // Two students share the frame; the left one is the subject, and a centred
-    // crop would have taken the blurred figure between them instead.
-    objectPosition: '22% center',
+    objectPosition: '55% center',
     scene: 'study',
     eager: true,
     tone: 'brand',
   },
   {
     id: 'tutor',
-    src: '/homepage_images/tutor.jpeg',
-    alt: 'A tutor smiling in front of a chalkboard covered in equations',
+    src: '/homepage_images/tutor-new.png',
+    alt: 'A tutor with glasses in a navy shirt smiling confidently in a classroom setting',
     label: 'Tutor teaching',
     ratioClass: 'aspect-square',
-    // Stated rather than left to the default: he is dead centre, and saying so
-    // is what makes it obvious if the photograph is ever swapped for one where
-    // he is not.
-    objectPosition: 'center center',
+    objectPosition: 'center 20%',
     scene: 'teach',
     tone: 'accent',
   },
   {
     id: 'study',
-    src: '/homepage_images/online_tutoring.jpeg',
-    alt: 'A learner at a desk joining an online lesson with a tutor on the screen',
+    src: '/homepage_images/online-student-new.png',
+    alt: 'A learner wearing white headphones and a teal sweater smiling at a laptop screen',
     label: 'Online tutoring',
     // Square, not portrait: this frame sits under the subject, and a portrait
     // crop here made the whole stack taller than the column it stands in.
     ratioClass: 'aspect-square',
-    // The tutor's face on the screen is the point of this picture, so the crop
-    // is pushed right of centre to keep the screen whole and the learner's
-    // shoulder in the foreground. A centred or left crop takes the screen and
-    // leaves a back of a head.
-    objectPosition: '58% center',
+    objectPosition: '60% center',
     scene: 'online',
     tone: 'brand',
   },

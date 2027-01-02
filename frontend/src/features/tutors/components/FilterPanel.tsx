@@ -6,13 +6,7 @@ import { EDUCATION_LEVELS } from '@/types/tutorRequest'
 
 import { SUBJECT_OPTIONS } from '../tutorSubjects'
 import type { TeachingMode, TutorFilters } from '../tutors.types'
-import { TEACHING_MODES } from '../tutors.types'
-
-const TEACHING_MODE_LABELS: Record<TeachingMode, string> = {
-  ONLINE: 'Online',
-  IN_PERSON: 'In person',
-  BOTH: 'Online & in person',
-}
+import { TEACHING_MODES, TEACHING_MODE_LABELS } from '../tutors.types'
 
 export interface FilterPanelProps {
   /** Current filter values, controlled from the parent page. */

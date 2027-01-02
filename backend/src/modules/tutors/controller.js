@@ -11,6 +11,18 @@ import { validateListTutorsQuery } from './validation.js'
  * Requirements: 4.1–4.11
  */
 /**
+ * Whether a path segment could be a UUID at all.
+ *
+ * Deliberately the same shape the database uses — eight-four-four-four-twelve hex
+ * digits — rather than a looser test, so a string that passes here is one the
+ * database can accept. A permissive check would still let through the case it was
+ * added for.
+ */
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
+/**
  * The market to price this request in, worked out from who is asking.
  *
  * Shared by both public handlers so the directory and a profile reached from it
@@ -114,6 +126,29 @@ export async function listTutorsHandler(req, res) {
  */
 export async function getTutorHandler(req, res) {
   const { id } = req.params
+
+  /*
+   * A malformed id is a missing profile, not a server fault.
+   *
+   * The id is a path segment, so it arrives typed by hand, pasted from a truncated
+   * link, or truncated by an autocomplete. `88076fd-a21b-...` — one character short
+   * — is not a tutor who does not exist, it is a URL that never identified one, and
+   * Prisma's answer to it is a database-level type error. Left to fall through, that
+   * surfaced as a 500 with "Something went wrong" and a stack trace in the log: a
+   * broken link looked like an outage, and every mistyped URL filled the error log
+   * with a fault that is really a 404.
+   *
+   * Checked before the query so the distinction never reaches Prisma. A real id that
+   * names nothing still falls through to the 404 below, so this adds no new outcome —
+   * it only stops the same outcome being reported as an error.
+   */
+  if (!isUuid(id)) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'NOT_FOUND', message: 'Tutor not found.' },
+    })
+    return
+  }
 
   try {
     const { market } = await marketFor(req, req.query.market)

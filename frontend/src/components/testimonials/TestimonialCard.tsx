@@ -205,7 +205,7 @@ export function TestimonialCard({ testimonial, className, tone = 'plain' }: Test
         // reduced-motion layout replaces them), and having them in two places
         // would let the two disagree.
         'tw-card flex shrink-0 flex-col rounded-2xl border border-ink-200 p-6',
-        'shadow-[0_1px_3px_rgba(18,26,36,0.05)]',
+        'shadow-card',
         TONE_CLASSES[tone],
         className,
       )}

@@ -1,4 +1,4 @@
-import { Alert, Button, Field, Input, Select, Textarea } from '@/components/ui'
+import { Button, Field, Input, Select, Textarea } from '@/components/ui'
 
 import type { ConfigCountry, ConfigCurrency, OnboardingConfig } from '../tutorRequest.config'
 import {
@@ -49,11 +49,16 @@ export type ContactField = 'fullName' | 'phone' | 'email' | 'telegram'
  * Step 1 — country.
  *
  * A searchable combo box rather than a `<select>`: the list runs to dozens of
- * countries, and on a phone a native select takes over the screen with an
- * alphabetical wheel, so the consequence of the answer is not visible while it is
- * being given. The currency and timezone the country implies are shown on the step,
- * because those are the consequences of the answer and the visitor is entitled to
- * see them before agreeing to them.
+ * countries, and on a phone a native select takes over the whole screen with an
+ * alphabetical wheel, which is a lot of gesture for picking one answer.
+ *
+ * Nothing else is on this step. It used to carry an info box restating everything
+ * the choice implies — the currency, the timezone, which of a tutor's prices would
+ * be shown, and a note that nothing is converted. All of that is still true and
+ * still happens; it is just applied rather than narrated, and each consequence is
+ * verified where it takes effect. A paragraph of currency mechanics standing between
+ * a visitor and the question they were asked read as a warning about a system they
+ * were not misusing.
  */
 export function CountryStep({
   config,
@@ -66,18 +71,6 @@ export function CountryStep({
   onChange: (code: string) => void
   errors: StepErrors
 }) {
-  const country = config.countries.find((entry) => entry.code === value)
-  const currency = country ? findCurrency(config, country.currencyCode) : undefined
-
-  /*
-   * Whether this answer means the birr price or the international one.
-   *
-   * Read from the country rather than from a market, because the country is what
-   * was asked and what is stored on the request. Ethiopia is the local market and
-   * the default; everywhere else is served the international rate.
-   */
-  const countryIsEthiopia = value.toUpperCase() === ETHIOPIA_CODE
-
   return (
     <StepCard>
       <Field
@@ -106,32 +99,6 @@ export function CountryStep({
         )}
       </Field>
 
-      {/*
-        The consequence of the answer, shown while the answer is being given.
-
-        This is why the country question comes first: the currency, the curriculum,
-        the education levels, the suggested subjects and which of a tutor's two
-        prices they will see all follow from it, and a parent should be able to see
-        that before agreeing rather than after submitting.
-
-        The price line is the one that matters most to them, so it is stated
-        outright — and stated as "the rate you will see", never as a conversion of
-        one price into another.
-      */}
-      {country && currency ? (
-        <Alert tone="info" className="mt-5">
-          <p className="font-medium text-brand-900">
-            For {country.name} we will use {currency.name} ({currency.code})
-          </p>
-          <p className="mt-1">
-            Budgets will be shown in {currency.code} and lesson times in {country.timezone}.{' '}
-            {countryIsEthiopia
-              ? 'You will be shown tutors’ Ethiopian rates, in birr.'
-              : 'You will be shown tutors’ international rates, in dollars.'}{' '}
-            Nothing is converted — those are the prices tutors set themselves.
-          </p>
-        </Alert>
-      ) : null}
     </StepCard>
   )
 }

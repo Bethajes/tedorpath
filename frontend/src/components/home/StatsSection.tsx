@@ -86,7 +86,7 @@ export function StatsSection() {
       aria-labelledby="stats-heading"
       className="tt-hero relative isolate overflow-hidden py-16 sm:py-20 lg:py-24"
     >
-      <div aria-hidden="true" className="tt-grid tt-grid--band" />
+      <div aria-hidden="true" className="tt-facets tt-facets--band" />
 
       <Container className="relative">
         <SectionHeading

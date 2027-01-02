@@ -147,7 +147,36 @@ export interface TutorDetailDTO extends TutorPublicFields {
   experience: string | null
   education: string | null
   subjects: TutorSubject[]
+
+  /**
+   * Whether an administrator checked this tutor's credentials.
+   *
+   * Deliberately not on `TutorPublicFields`, so it cannot reach a directory card.
+   * Every profile in the directory is already `APPROVED` — that is what the endpoint
+   * filters on — so a badge on a card would assert nothing. This is the stronger
+   * claim: a reviewer opened the identity and qualification documents and marked
+   * them verified.
+   *
+   * Defaults to `'UNVERIFIED'` rather than being nullable, because "the server did
+   * not say" and "nobody has checked" mean the same thing on a public page, and a
+   * badge must never appear by accident.
+   */
+  verificationStatus: TutorVerificationStatus
 }
+
+/**
+ * The verification states a public profile can be in.
+ *
+ * Mirrors the backend's enum. Only `VERIFIED` earns a badge on the profile; the
+ * other states mean a check is in progress or was inconclusive, which is not
+ * something to advertise either way.
+ */
+export type TutorVerificationStatus =
+  | 'UNVERIFIED'
+  | 'DOCUMENTS_REQUESTED'
+  | 'DOCUMENTS_RECEIVED'
+  | 'VERIFIED'
+  | 'NEEDS_MORE_INFORMATION'
 
 /**
  * Filter state for the directory.

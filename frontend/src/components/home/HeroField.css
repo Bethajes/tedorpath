@@ -3,7 +3,7 @@
 
    Plain CSS, no animation dependency, and only `translate`, `rotate`, `opacity`
    and `stroke-dashoffset` are ever animated, so the whole field stays on the
-   compositor. Same rules as `HeroVisual.css` and `brand/surfaces.css`: each
+   compositor. Same rules as `HeroCollage.css` and `brand/surfaces.css`: each
    declaration names its own property rather than `transform`, so a drift, a
    tilt and a placement never overwrite one another.
 
@@ -16,7 +16,7 @@
 
    WHAT MAKES IT SAFE. Three things, in order of importance.
 
-     1. `z-index: -1`. The field is behind the content, in the same way `.tt-grid`,
+     1. `z-index: -1`. The field is behind the content, in the same way `.tt-facets`,
         `.tt-path` and `.tt-fade` are, and for the same reason: a decorative
         layer over a headline is a legibility problem, while one behind it is a
         texture. It cannot be clicked through either, hence `pointer-events: none`.
@@ -165,7 +165,7 @@
 
 /* Idle drift. Six to ten pixels on a loop of half a minute, with four different
    periods and negative delays so the marks are never in step. Amplitude is
-   deliberately smaller than `HeroVisual`'s frame float: those are photographs a
+   deliberately smaller than the collage's tile float: those are marks a
    reader may be looking at, these are not. */
 .hf-float--nodes {
   animation: hf-drift 34s ease-in-out -4s infinite;

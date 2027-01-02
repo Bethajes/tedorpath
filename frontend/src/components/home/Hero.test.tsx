@@ -201,31 +201,36 @@ describe('Hero — content and secondary action', () => {
     renderHero()
 
     // The paragraph under the headline names the subject families and both
-    // teaching modes. The two remaining categories — school support and exam
-    // preparation — live in the trust point below the search card rather than in
-    // the same sentence, because Requirement 2.2 asks the hero to cover them,
-    // not that one paragraph has to. Asserted over the whole hero so the
-    // requirement is what is being tested.
+    // teaching modes. Requirement 2.2 asks the hero to cover the families, not
+    // that one sentence has to: the subject tiles on the collage carry four more,
+    // and "and more" is what the paragraph offers for the rest.
     const paragraph = screen.getByText(/connect with carefully reviewed tutors/i)
     expect(paragraph.textContent).toMatch(/online or in person/i)
 
     const { container } = renderHero()
     const hero = container.textContent ?? ''
     for (const phrase of [
-      /school/i,
+      /mathematics/i,
+      /science/i,
+      /languages/i,
+      /technology/i,
       /university/i,
-      /professional skills/i,
-      /exam preparation/i,
     ]) {
       expect(hero, `hero is missing ${phrase}`).toMatch(phrase)
     }
   })
 
-  it('links a secondary "Become a Tutor" to the onboarding route', () => {
+  it('keeps one call to action, and does not duplicate it', () => {
     renderHero()
 
-    const link = screen.getByRole('link', { name: /become a tutor/i })
-    expect(link.getAttribute('href')).toBe('/become-a-tutor')
+    // The search card's button is the hero's action. There is no second
+    // "Find a Tutor" beside it pointing at the same directory, and no secondary
+    // "Become a Tutor" either: /become-a-tutor is a navbar and footer link away,
+    // and a second button under the search card competed with the one thing the
+    // hero is for. Requirement 2.4.
+    expect(screen.getAllByRole('button', { name: /find a tutor/i })).toHaveLength(1)
+    expect(screen.queryAllByRole('link', { name: /find a tutor/i })).toHaveLength(0)
+    expect(screen.queryByRole('link', { name: /become a tutor/i })).toBeNull()
   })
 
   it('keeps the international badge', () => {
@@ -233,18 +238,13 @@ describe('Hero — content and secondary action', () => {
     expect(screen.getByText(/international tutoring marketplace/i)).toBeInTheDocument()
   })
 
-  it('shows trust points with no numbers in them', () => {
-    renderHero()
+  it('states no number anywhere in the hero', () => {
+    const { container } = renderHero()
 
-    const list = screen.getByRole('list')
-    const points = Array.from(list.querySelectorAll('li')).map((li) => li.textContent ?? '')
-
-    expect(points.length).toBeGreaterThanOrEqual(3)
-    for (const point of points) {
-      // No statistic, rating or count may be implied here: the real counts live
-      // in the stats section, sourced from the API.
-      expect(point).not.toMatch(/\d/)
-    }
+    // The real counts live in the stats section, sourced from the API, and
+    // nothing else on the page is allowed to print one. Requirement 2.8: a trust
+    // point that quietly implied a scale claim would undercut that section.
+    expect(container.textContent ?? '').not.toMatch(/\d/)
   })
 
   it('puts the people first in the right-hand column', () => {

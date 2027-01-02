@@ -315,7 +315,11 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
       className={cn(
         'inline-flex w-full items-center justify-center gap-2 rounded-lg font-medium text-white shadow-sm transition-colors',
         isRow ? 'px-4 py-3 text-[0.95rem]' : 'px-4 py-2.5 text-[0.95rem]',
-        rate !== null ? 'bg-accent-500 hover:bg-accent-600' : 'bg-brand-600 hover:bg-brand-700',
+        // One colour on every card. It used to follow the rate — orange where a
+        // price was known, blue where it was not — which meant the same button
+        // changed colour between two cards in the same grid, and a tutor without
+        // a published rate read as a less real tutor.
+        'bg-accent-500 hover:bg-accent-600',
       )}
     >
       View Profile
@@ -328,9 +332,9 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
       <article
         className={cn(
           'group/cta rounded-2xl border border-ink-200 bg-white p-5 sm:p-6',
-          'shadow-[0_1px_3px_rgba(18,26,36,0.05)]',
+          'shadow-card',
           'transition-[box-shadow,border-color] hover:border-ink-300',
-          'hover:shadow-[0_10px_30px_-16px_rgba(18,26,36,0.35)]',
+          'hover:shadow-lift',
           className,
         )}
       >
@@ -383,7 +387,7 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
     <article
       className={cn(
         'flex h-full flex-col rounded-2xl border border-ink-200 bg-white p-5',
-        'shadow-[0_1px_3px_rgba(18,26,36,0.05)]',
+        'shadow-card',
         'transition-shadow hover:shadow-[0_8px_24px_-12px_rgba(18,26,36,0.25)]',
         className,
       )}

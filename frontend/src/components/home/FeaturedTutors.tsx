@@ -118,7 +118,7 @@ export function FeaturedTutors() {
             </p>
             <Link
               to="/tutors"
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-3 text-base font-medium text-white transition-colors hover:bg-brand-700"
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-accent-500 px-5 py-3 text-base font-medium text-white transition-colors hover:bg-accent-600"
             >
               Browse all tutors
             </Link>

@@ -5,8 +5,6 @@ import { Reveal } from '@/components/ui/Reveal'
 import { CheckIcon, ClockIcon, StepIcon } from './HowItWorksIcons'
 import { STEPS } from './howItWorksContent'
 
-import './HowItWorks.css'
-
 /**
  * The three steps, as three cards on one row.
  *
@@ -56,7 +54,7 @@ export function HowItWorksSteps() {
                 ) : null}
               </div>
 
-              <div className="tt-card flex h-full flex-col rounded-2xl border border-ink-200 bg-white p-7 shadow-[0_1px_3px_rgba(18,26,36,0.05)]">
+              <div className="tt-card flex h-full flex-col rounded-2xl border border-ink-200 bg-white p-7 shadow-card">
                 <span className="tt-card-icon flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
                   <StepIcon id={step.icon} className="h-7 w-7" />
                 </span>

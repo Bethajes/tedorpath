@@ -111,7 +111,31 @@ export async function isKnownMarket(code) {
 export async function marketForCountry(countryCode) {
   if (!countryCode) return null
   if (countryCode.toUpperCase() === 'ET') return 'ETB'
-  return (await defaultMarket()).code
+
+  /*
+   * Everywhere else buys in the international market.
+   *
+   * Named from the registry rather than taken from `defaultMarket()`, and the
+   * distinction matters more than it looks.
+   *
+   * `is_default` is what somebody is served when we know *nothing* about them, and
+   * that is Ethiopia. But once a country is known and it is not Ethiopia, the answer
+   * is no longer a default at all — it is the international market, because that is
+   * the market for a learner outside Ethiopia. Deriving it from `defaultMarket()`
+   * made the two questions share an answer, so flipping the default to Ethiopia
+   * silently inverted every international visitor onto birr: a parent in Kenya would
+   * have been shown Ethiopian prices with no way to tell why.
+   *
+   * So the mapping is: Ethiopia to the Ethiopian market, every other country to the
+   * international one. If a market is ever withdrawn, `marketsForCountry` reports
+   * that rather than quietly falling back to the default and mis-pricing a lesson.
+   */
+  const markets = await listMarkets()
+  const international = markets.find((market) => market.code === 'USD') ?? markets.find(
+    (market) => market.code !== 'ETB',
+  )
+
+  return international?.code ?? (await defaultMarket()).code
 }
 
 /**
@@ -219,6 +243,21 @@ const TUTOR_DETAIL_SELECT = {
   experience: true,
   education: true,
   createdAt: true,
+  /*
+   * Whether an administrator checked this tutor's credentials.
+   *
+   * Sent so a profile can show a verification badge only when one has been
+   * earned, rather than treating "approved" and "verified" as one thing. They
+   * are different: `profileStatus: APPROVED` means a reviewer accepted the
+   * profile into the directory, which every public profile necessarily is — this
+   * endpoint filters on it. `verificationStatus: VERIFIED` means a reviewer
+   * checked the identity and qualification documents, which is a deliberate act
+   * by a person and is stamped with a `verifiedAt`.
+   *
+   * Only the status is exposed. The notes and the checklist behind it are how the
+   * reviewer reached the decision, not what a visitor is owed.
+   */
+  verificationStatus: true,
   subjects: {
     select: {
       subject: {
@@ -679,6 +718,11 @@ function toTutorDetailDTO(profile, market) {
     experience: profile.experience ?? null,
     education: profile.education ?? null,
     createdAt: profile.createdAt,
+    // Sent so the client can show a verification badge only where one has actually
+    // been granted. Absent from the card DTO on purpose: a badge needs a profile to
+    // sit on, and a card that asserted it would be a claim made at a size too
+    // small to read.
+    verificationStatus: profile.verificationStatus ?? 'UNVERIFIED',
     subjects: profile.subjects.map((ps) => ps.subject),
   }
 }
