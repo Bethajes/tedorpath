@@ -30,7 +30,6 @@ the Docker image, starts it as `docs/DEPLOYMENT.md` describes, creates an admini
 | 10. Security, speed, accessibility | Done except the items below | `middleware/security.js` |
 | 11. Automated tests | Done | `backend/tests`, `*.test.tsx`, `.github/workflows/ci.yml` |
 | 12. Deployment | Running on Neon | `backend/hosting/neon`, `Dockerfile`, `docs/DEPLOYMENT.md` |
-
 | 13. Learning centre and exams | Done, see below | `modules/learning`, `features/learning` |
 
 ### Learning centre
