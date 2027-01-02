@@ -36,8 +36,8 @@ const limiter = (limit, minutes) =>
       sendError(res, 429, 'TOO_MANY_REQUESTS', 'Too many attempts. Please wait a few minutes and try again.'),
   })
 
-/** Per IP address. Whole schools share one, so the general limit is generous. */
-export const apiLimiter = limiter(1200, 15)
+/** Per IP address. A whole computer room shares one, so this is generous. */
+export const apiLimiter = limiter(6000, 15)
 /** Password guessing. */
 export const signInLimiter = limiter(20, 15)
 /** Endpoints that send email or accept anonymous text. */

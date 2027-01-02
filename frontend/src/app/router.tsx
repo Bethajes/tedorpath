@@ -39,6 +39,13 @@ export const router = createBrowserRouter([
       { path: '/articles/:slug', element: page(<Pages.ArticlePage />) },
       { path: '/request-tutor', element: page(<Pages.RequestTutorPage />) },
 
+      { path: '/learn', element: page(<Pages.LearnPage />) },
+      { path: '/learn/practice', element: page(<Pages.PracticeGamesPage />) },
+      { path: '/learn/review', element: page(<Pages.ReviewPage />) },
+      { path: '/learn/:slug', element: page(<Pages.LessonPage />) },
+      { path: '/exams', element: page(<Pages.ExamsPage />) },
+      { path: '/exams/:slug', element: page(<Pages.ExamPage />) },
+
       { path: '/tutors', element: page(<Pages.TutorDirectoryPage />) },
       { path: '/tutors/:id', element: page(<Pages.TutorOrCountryPage />) },
       { path: '/tutors/:country/:city', element: page(<Pages.CityPage />) },

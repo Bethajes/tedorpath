@@ -280,6 +280,7 @@ describe('HomePage — section order', () => {
 
     expect(heroIndex).toBe(0)
     expect(labelled).toEqual([
+      'learn-heading',
       'services-heading',
       'learning-journey-heading',
       'featured-tutors-heading',

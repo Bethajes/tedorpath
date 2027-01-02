@@ -4,6 +4,7 @@ import { FaqAndContact } from '@/components/home/FaqAndContact'
 import { FeaturedTutors } from '@/components/home/FeaturedTutors'
 import { GlobalLearningSection } from '@/components/home/GlobalLearningSection'
 import { Hero } from '@/components/home/Hero'
+import { LearnSection } from '@/components/home/LearnSection'
 import { LearningJourney } from '@/components/home/LearningJourney'
 import { ServicesSection } from '@/components/home/ServicesSection'
 import { StatsSection } from '@/components/home/StatsSection'
@@ -26,6 +27,7 @@ export function HomePage() {
     <PageShell bare>
       {/* The only <h1> on the page. */}
       <Hero />
+      <LearnSection />
       <ServicesSection />
       <LearningJourney />
       <FeaturedTutors />

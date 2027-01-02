@@ -25,10 +25,9 @@ interface NavItem {
  * never disagree about what navigation exists (Requirement 1.3).
  */
 const NAV_ITEMS: NavItem[] = [
-  { to: '/tutors', label: 'Find a Tutor', key: 'find-a-tutor' },
+  { to: '/learn', label: 'Learn English', key: 'learn' },
+  { to: '/exams', label: 'Exams', key: 'exams' },
   { to: '/subjects', label: 'Subjects', key: 'subjects' },
-  { to: '/services', label: 'Services', key: 'services' },
-  { to: '/#how-it-works', label: 'How It Works', anchor: true, key: 'how-it-works' },
   { to: '/become-a-tutor', label: 'Become a Tutor', key: 'become-a-tutor' },
   { to: '/about', label: 'About', key: 'about' },
 ]
@@ -40,8 +39,8 @@ const NAV_ITEMS: NavItem[] = [
  * not a queue, so there is exactly one message at a time.
  */
 const NOTICE: { text: string; action?: { to: string; label: string } } = {
-  text: 'Tutor profiles are reviewed by our team before they go live.',
-  action: { to: '/become-a-tutor', label: 'Apply to teach' },
+  text: 'New: free English lessons and practice exams.',
+  action: { to: '/exams/level-test', label: 'Find your level' },
 }
 
 export function Navbar() {

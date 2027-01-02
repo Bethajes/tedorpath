@@ -97,3 +97,12 @@ export const TutorApplicationStatusPage = lazy(() =>
     default: m.TutorApplicationStatusPage,
   })),
 )
+
+export const LearnPage = lazy(() => import('@/features/learning/LearnPage').then((m) => ({ default: m.LearnPage })))
+export const LessonPage = lazy(() => import('@/features/learning/LessonPage').then((m) => ({ default: m.LessonPage })))
+const practice = () => import('@/features/learning/PracticePages')
+export const PracticeGamesPage = lazy(() => practice().then((m) => ({ default: m.PracticeGamesPage })))
+export const ReviewPage = lazy(() => practice().then((m) => ({ default: m.ReviewPage })))
+const exams = () => import('@/features/learning/ExamPages')
+export const ExamsPage = lazy(() => exams().then((m) => ({ default: m.ExamsPage })))
+export const ExamPage = lazy(() => exams().then((m) => ({ default: m.ExamPage })))

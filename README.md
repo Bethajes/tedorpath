@@ -161,6 +161,19 @@ the command again. If Google accepts it but refuses a particular account, the
 app is still in the **Testing** publishing status and that account has to be
 listed under *OAuth consent screen → Test users*.
 
+## Learning centre
+
+`/learn` is a 24-lesson English course (A1 to B2) with games and a review queue. `/exams`
+has 23 timed papers: a level test, Ethiopian Grade 6, 8 and 12 subjects, and SAT, IELTS,
+TOEFL and Duolingo style practice. Both work without an account; an account saves progress.
+
+The content is plain text in `backend/src/modules/learning/content`. To add a question,
+add a line: `question | right answer | wrong | wrong | wrong | explanation`. Maths and
+physics questions come from `generators.js` with new numbers each time. Exam answers stay
+on the server until a paper is handed in. `npm test` checks every lesson and paper.
+
+All questions are original. Do not paste in real past papers without permission.
+
 ## Project layout
 
 ```

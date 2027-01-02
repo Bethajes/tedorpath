@@ -20,6 +20,7 @@ import { authRouter } from './modules/auth/index.js'
 import { adminContentRouter, contentRouter } from './modules/content/index.js'
 import { adminDocumentsRouter, documentsRouter } from './modules/documents/index.js'
 import { adminFinanceRouter, earningsRouter } from './modules/finance/index.js'
+import { learningRouter } from './modules/learning/index.js'
 import { chapaWebhook, paymentsRouter } from './modules/payments/index.js'
 import { frontendRouter, seoRouter } from './modules/seo/index.js'
 import { subjectsRouter } from './modules/subjects/index.js'
@@ -73,6 +74,9 @@ export function createApp() {
           // Tutors may link a photo hosted elsewhere.
           imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
           connectSrc: ["'self'"],
+          // Lesson videos, and the learner's own voice recordings.
+          frameSrc: ['https://www.youtube-nocookie.com'],
+          mediaSrc: ["'self'", 'blob:'],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],
@@ -134,6 +138,7 @@ export function createApp() {
   app.use('/api/assignments', assignmentsRouter)
   app.use('/api/earnings', earningsRouter)
   app.use('/api/content', contentRouter)
+  app.use('/api/learning', learningRouter)
   app.use('/api/tutor-requests', tutorRequestsRouter)
   app.use('/api/tutors', tutorsRouter)
   app.use('/api/public', publicRouter)
