@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { pipeline } from 'node:stream'
 
 import compression from 'compression'
 import cors from 'cors'
@@ -7,6 +8,7 @@ import helmet from 'helmet'
 
 import { env } from './config/env.js'
 import { HttpError, sendError } from './lib/http.js'
+import { isStorageKey, openFile } from './lib/storage.js'
 import { requestLog } from './middleware/requestLog.js'
 import { apiLimiter, requireTrustedOrigin } from './middleware/security.js'
 import { accountRouter } from './modules/account/index.js'
@@ -26,6 +28,24 @@ import { tutorRequestsRouter } from './modules/tutorRequests/index.js'
 import { publicRouter, tutorsRouter } from './modules/tutors/index.js'
 import { uploadsRouter } from './modules/uploads/index.js'
 import { healthRouter } from './routes/health.js'
+
+/** Photos are written once under a random name, so they can be cached. */
+function photosFromBucket(setHeaders) {
+  return async (req, res, next) => {
+    const key = req.path.slice(1)
+    if (req.method !== 'GET' || !isStorageKey(key)) return next()
+    let file
+    try {
+      file = await openFile('public', key)
+    } catch {
+      return next()
+    }
+    setHeaders(res)
+    res.type(path.extname(key))
+    res.set('Cache-Control', 'public, max-age=2592000')
+    pipeline(file, res, () => {})
+  }
+}
 
 /**
  * Express app.
@@ -92,18 +112,21 @@ export function createApp() {
 
   // Uploaded photos. `nosniff` (set by helmet) stops a browser from treating a
   // file as anything but the image its extension says.
+  const photoHeaders = (res) => {
+    res.set('Content-Disposition', 'inline')
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    res.removeHeader('X-Robots-Tag')
+  }
   app.use(
     '/api/uploads',
-    express.static(path.resolve(env.uploadDir), {
-      index: false,
-      dotfiles: 'deny',
-      maxAge: '30d',
-      setHeaders(res) {
-        res.set('Content-Disposition', 'inline')
-        res.set('Cross-Origin-Resource-Policy', 'cross-origin')
-        res.removeHeader('X-Robots-Tag')
-      },
-    }),
+    env.s3Bucket
+      ? photosFromBucket(photoHeaders)
+      : express.static(path.resolve(env.uploadDir), {
+          index: false,
+          dotfiles: 'deny',
+          maxAge: '30d',
+          setHeaders: photoHeaders,
+        }),
   )
 
   app.use('/api/auth', authRouter)
