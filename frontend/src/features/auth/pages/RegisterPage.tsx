@@ -49,7 +49,7 @@ export function RegisterPage() {
           <Logo size="md" />
         </Link>
 
-        <div className="mt-8 w-full rounded-2xl border border-ink-200 bg-white p-6 shadow-[0_18px_50px_-32px_rgba(18,26,36,0.35)] sm:p-8">
+        <div className="mt-8 w-full rounded-2xl border border-ink-200 bg-white p-6 shadow-lift sm:p-8">
           <h1 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">Create your account</h1>
           <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-600">
             Join Tedor and find tutoring support that fits you.

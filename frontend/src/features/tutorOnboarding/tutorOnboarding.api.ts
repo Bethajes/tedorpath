@@ -18,7 +18,7 @@ const PROFILE_PATH = '/api/tutor-profile'
 /**
  * Converts the form's flat data into the shape the API expects.
  *
- * `hourlyRate` is submitted as a number (or null when the string is blank).
+ * The market rates are submitted as numbers (or null when the field is blank).
  * `languages` is split on commas so the user can type "English, French".
  */
 function toApiPayload(data: Partial<OnboardingFormData>): Record<string, unknown> {
@@ -41,7 +41,6 @@ function toApiPayload(data: Partial<OnboardingFormData>): Record<string, unknown
   for (const key of [
     'countryCode',
     'city',
-    'currency',
     'contactPhone',
     'qualificationLevel',
     'gender',
@@ -60,9 +59,17 @@ function toApiPayload(data: Partial<OnboardingFormData>): Record<string, unknown
     payload.experienceYears = data.experienceYears === '' ? null : Number(data.experienceYears)
   }
 
-  if (data.hourlyRate !== undefined) {
-    const parsed = parseFloat(data.hourlyRate)
-    payload.hourlyRate = isNaN(parsed) ? null : parsed
+  /*
+   * Every market on the form is sent, as a map keyed by market code. A blank field
+   * is sent as null rather than left out, so clearing a price takes it down.
+   */
+  if (data.rates !== undefined) {
+    const rates: Record<string, number | null> = {}
+    for (const [marketCode, value] of Object.entries(data.rates)) {
+      const parsed = parseFloat(value.trim())
+      rates[marketCode] = isNaN(parsed) ? null : parsed
+    }
+    payload.rates = rates
   }
 
   if (data.languages !== undefined) {

@@ -113,9 +113,15 @@ database, restore the backup you just made.
   loses its place.
 - `ADMIN_API_TOKEN` no longer does anything. Create an administrator (step 4), then
   delete the setting.
-- Existing tutors keep their rates, but **their currency is unknown** because it was
-  never recorded. The rate shows without one until the tutor edits their profile.
-  They also have no country yet, so they appear in search but not on country pages.
+- Existing tutors have no country yet, so they appear in search but not on country pages.
+
+### The update that adds the request wizard and prices per market
+
+- A tutor now sets one price in birr and one in US dollars instead of a rate with a
+  currency. Rates already in birr or dollars are moved. Any other rate is written into
+  that tutor's admin notes, because it cannot be converted, and the tutor sets a new one.
+- Countries, currencies, school systems, subjects and learning goals are filled in by
+  `npm run db:seed:base`, which only adds what is missing.
 
 ## Backups
 

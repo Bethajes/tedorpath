@@ -1,5 +1,6 @@
 /**
- * Reference data a real deployment needs: subjects and starter FAQs.
+ * Reference data a real deployment needs: subjects, currencies, countries,
+ * curricula and starter FAQs.
  *
  *   npm run db:seed:base
  *
@@ -12,7 +13,9 @@ import { seedBaseData } from './base-data.js'
 
 try {
   await seedBaseData()
-  console.log(`Ready: ${await prisma.subject.count()} subjects, ${await prisma.faq.count()} FAQs.`)
+  console.log(
+    `Ready: ${await prisma.subject.count()} subjects, ${await prisma.country.count()} countries, ${await prisma.faq.count()} FAQs.`,
+  )
 } catch (error) {
   console.error('Seeding failed:', error)
   process.exitCode = 1

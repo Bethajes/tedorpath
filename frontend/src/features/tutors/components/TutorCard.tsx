@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { cn } from '@/lib/cn'
-import { formatMoney } from '@/lib/format'
 
 import { VerifiedBadge } from './VerifiedBadge'
 import { resolveImageUrl } from '@/lib/api'
 
 import { TEACHING_MODE_LABELS } from '../tutors.types'
+import { primaryRate } from '../formatRate'
 import type { TutorCardDTO } from '../tutors.types'
 
 /**
@@ -287,15 +287,25 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
 
   /*
     One <dd>, not one per fragment: the rate is a single value, and splitting
-    "25" from "per hour" would leave the text content as "25per hour" for
-    anything reading the card as text. The `{' '}` is explicit so the space
-    survives JSX's line-trimming.
+    "900.00 ETB" from "per hour" would leave the text content as "900.00 ETBper
+    hour" for anything reading the card as text.
+
+    One rate, for one market. The card used to also print the tutor's price in
+    the other market, which put two numbers on screen for the same hour of
+    teaching and left the visitor to work out which one they would be charged.
+    A visitor who wants another market changes it with the selector, and the whole
+    page — every card — re-prices together.
   */
-  const rateRow = tutor.hourlyRate !== null && (
+  const rate = primaryRate(tutor)
+
+  const rateRow = rate !== null && (
+    // One row, and nothing about the other market. A card stays silent about
+    // students entirely, which is a rule the homepage enforces because a student
+    // count on a tutor card is a claim the API never made.
     <div className="flex items-baseline">
       <dt className="sr-only">Hourly rate</dt>
       <dd className="text-xl font-bold tracking-[-0.01em] text-ink-900">
-        <span>{formatMoney(tutor.hourlyRate, tutor.currency)}</span>{' '}
+        <span>{rate}</span>{' '}
         <span className="text-sm font-normal text-ink-500">per hour</span>
       </dd>
     </div>
@@ -307,9 +317,9 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
       className={cn(
         'inline-flex w-full items-center justify-center gap-2 rounded-lg font-medium text-white shadow-sm transition-colors',
         isRow ? 'px-4 py-3 text-[0.95rem]' : 'px-4 py-2.5 text-[0.95rem]',
-        tutor.hourlyRate !== null
-          ? 'bg-accent-500 hover:bg-accent-400'
-          : 'bg-brand-600 hover:bg-brand-700',
+        // One colour on every card. Following the rate made a tutor without a
+        // published one look like a less real tutor.
+        'bg-accent-500 hover:bg-accent-600',
       )}
     >
       View Profile
@@ -322,9 +332,9 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
       <article
         className={cn(
           'group/cta rounded-2xl border border-ink-200 bg-white p-5 sm:p-6',
-          'shadow-[0_1px_3px_rgba(18,26,36,0.05)]',
+          'shadow-card',
           'transition-[box-shadow,border-color] hover:border-ink-300',
-          'hover:shadow-[0_10px_30px_-16px_rgba(18,26,36,0.35)]',
+          'hover:shadow-lift',
           className,
         )}
       >
@@ -377,7 +387,7 @@ export function TutorCard({ tutor, className, variant = 'row' }: TutorCardProps)
     <article
       className={cn(
         'flex h-full flex-col rounded-2xl border border-ink-200 bg-white p-5',
-        'shadow-[0_1px_3px_rgba(18,26,36,0.05)]',
+        'shadow-card',
         'transition-shadow hover:shadow-[0_8px_24px_-12px_rgba(18,26,36,0.25)]',
         className,
       )}

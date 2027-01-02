@@ -13,6 +13,8 @@
 
 import type { EducationLevel } from '@/types/tutorRequest'
 
+import type { Market } from './market'
+
 /**
  * How a tutor is willing to teach.
  *
@@ -93,10 +95,20 @@ interface TutorPublicFields {
   profilePhotoUrl: string | null
   teachingMode: TeachingMode
   location: string | null
-  /** Parsed to a number by the server; null when the tutor has not set one. */
+  /**
+   * The rate for the market this listing was requested in, parsed to a number by
+   * the server. Null when the tutor does not price in that market — which is a
+   * different answer from zero.
+   *
+   * `hourlyRateCurrency` travels with it rather than being assumed, so a client
+   * can never render a number it has not been told the unit of.
+   */
   hourlyRate: number | null
-  /** ISO 4217. Null on older profiles, where it was never recorded. */
-  currency: string | null
+  /**
+   * ISO 4217, and always the visitor's own market. Only one price is ever sent, so
+   * there is no second one for a component to show by accident.
+   */
+  hourlyRateCurrency: string | null
   slug: string
   country: string | null
   countrySlug: string | null
@@ -179,10 +191,17 @@ export interface TutorFilters {
    * Requirements: 30.2, 30.4
    */
   language?: string
+  /**
+   * The market the rates are read in.
+   *
+   * A visitor's, not a tutor's: `minRate=10` is a different question for someone
+   * in Addis than for someone in London. The server filters, sorts and prices on
+   * this same value, so the filter and the displayed price can never answer two
+   * different questions.
+   */
+  market?: Market
   minRate?: number
   maxRate?: number
-  /** The currency the price range is in. */
-  currency?: string
   /** URL slug, e.g. `ethiopia`. */
   country?: string
   /** URL slug, e.g. `addis-ababa`. */
@@ -217,6 +236,8 @@ export interface TutorPlace {
 export interface TutorListResponse {
   items: TutorCardDTO[]
   pagination: TutorPagination
+  /** The currency every price here is in. */
+  market?: Market
 }
 
 /**

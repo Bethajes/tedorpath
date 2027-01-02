@@ -49,3 +49,13 @@ export const AdminFinancePage = lazy(() =>
 export const AdminContentPage = lazy(() =>
   import('@/features/admin/ContentPage').then((m) => ({ default: m.AdminContentPage })),
 )
+
+export const AdminAnalyticsPage = lazy(() =>
+  import('@/pages/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })),
+)
+export const AdminMatchingPage = lazy(() =>
+  import('@/pages/AdminMatchingPage').then((m) => ({ default: m.AdminMatchingPage })),
+)
+export const AdminSiteStatsPage = lazy(() =>
+  import('@/pages/AdminSiteStatsPage').then((m) => ({ default: m.AdminSiteStatsPage })),
+)

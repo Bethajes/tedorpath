@@ -81,6 +81,15 @@ the request to a tutor and from that tutor accepting. A tutor sees the family's
 phone number and address only after accepting. The rules are in
 `backend/src/modules/requests/workflow.js`.
 
+## Prices per market
+
+A tutor sets a price for Ethiopia in birr and a price for everywhere else in US dollars.
+Each visitor sees one of them. The server chooses it from the country on their
+account, then the country they gave in an earlier request, then where they are browsing
+from, and birr if none is known. Nothing is ever converted. An older
+profile with no price in that market shows none. The rules are in `backend/src/modules/onboarding` and
+`modules/tutors/service.js`.
+
 ## Money
 
 The ledger only grows. The database refuses to change or delete an entry, and a

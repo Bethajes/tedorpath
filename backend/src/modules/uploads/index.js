@@ -15,7 +15,7 @@ import { requireAuth } from '../auth/middleware.js'
  */
 export const uploadsRouter = Router()
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 const PREFIX = '/api/uploads/'
 
 /** Deletes a photo we stored. Externally hosted URLs are left alone. */

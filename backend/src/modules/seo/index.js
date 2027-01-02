@@ -129,6 +129,7 @@ function bodyHtml(page) {
       ['/tutors', 'Find a tutor'],
       ['/subjects', 'Subjects'],
       ['/services', 'Services'],
+      ['/how-it-works', 'How it works'],
       ['/become-a-tutor', 'Become a tutor'],
       ['/faq', 'FAQ'],
       ['/about', 'About'],

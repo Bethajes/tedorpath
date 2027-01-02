@@ -10,6 +10,8 @@ import { after, before, describe, it } from 'node:test'
 
 import { createApp } from '../src/app.js'
 import { closePrisma, prisma } from '../src/lib/prisma.js'
+import { ratesFor } from './helpers/rates.mjs'
+
 
 let server
 let baseUrl
@@ -71,7 +73,7 @@ async function seedProfile(overrides = {}) {
       education: overrides.education ?? null,
       institution: overrides.institution ?? null,
       countryCode: overrides.countryCode ?? null,
-      hourlyRate: overrides.hourlyRate ?? null,
+      rates: ratesFor(overrides),
       // Explicit rather than left to the column default, so a test that does
       // not care about languages gets an empty list rather than "English" and
       // a language-filter test does not accidentally match everything.
@@ -81,6 +83,67 @@ async function seedProfile(overrides = {}) {
   createdProfileIds.push(profile.id)
   return profile
 }
+
+// ---------------------------------------------------------------------------
+// A mistyped id is a missing profile, not an outage
+// ---------------------------------------------------------------------------
+
+describe('GET /api/tutors/:id with an unusable id', () => {
+  /*
+   * Found by typing the URL in the address bar with one character missing.
+   *
+   * Prisma answers an id it cannot cast with a database-level type error, which the
+   * handler caught as a 500: the page said "Something went wrong", the browser
+   * console held a stack trace, and every mistyped or truncated link put a fault in
+   * the error log that looks like a server problem. It is a 404 — the URL never
+   * identified a tutor.
+   */
+  const unusable = [
+    ['one character short of a real id', '88076fd-a21b-4015-bf93-bcb097cbd166'],
+    ['not a uuid at all', 'aster'],
+    ['a slug rather than an id', 'demo-tutor-1'],
+    ['a SQL injection attempt', "' OR 1=1 --"],
+  ]
+
+  for (const [why, id] of unusable) {
+    it(`answers 404 rather than 500 when the id is ${why}`, async () => {
+      const { status, body } = await api(`/api/tutors/${encodeURIComponent(id)}`)
+
+      assert.equal(status, 404, `expected a 404 for ${JSON.stringify(id)}, got ${status}`)
+      assert.equal(body.error.code, 'NOT_FOUND')
+      // Nothing about the database in the message a visitor sees.
+      assert.doesNotMatch(body.error.message, /uuid|invalid input|postgresql/i)
+    })
+  }
+
+  it('serves the directory, not a 404, for a bare /api/tutors/', async () => {
+    // Not in the table above: there is no such thing as an empty id on this route.
+    // A trailing slash leaves the path at `/api/tutors`, which is the directory — so
+    // it answers 200 with the listing, correctly, and there is nothing to assert
+    // about an id that was never parsed.
+    const { status, body } = await api('/api/tutors/')
+
+    assert.equal(status, 200)
+    assert.ok(Array.isArray(body.data.items))
+  })
+
+  it('still answers 404 for a well-formed id that names nothing', async () => {
+    // A real UUID with no row behind it has always been a 404. The check above must
+    // not have changed that, or the two cases would now be indistinguishable.
+    const { status, body } = await api('/api/tutors/00000000-0000-4000-8000-000000000000')
+
+    assert.equal(status, 404)
+    assert.equal(body.error.code, 'NOT_FOUND')
+  })
+
+  it('still answers 200 for a real id', async () => {
+    const tutor = await seedProfile({ displayName: 'Reachable Tutor' })
+
+    const { status } = await api(`/api/tutors/${tutor.id}`)
+
+    assert.equal(status, 200)
+  })
+})
 
 // ---------------------------------------------------------------------------
 // Basic shape and APPROVED-only guarantee
@@ -435,8 +498,8 @@ describe('GET /api/tutors — language filter — Req 30.2, 30.4', () => {
 
 describe('GET /api/tutors — rate filters — Req 4.7', () => {
   it('minRate excludes profiles below the threshold', async () => {
-    await seedProfile({ hourlyRate: 10, displayName: 'Cheap Tutor' })
-    await seedProfile({ hourlyRate: 80, displayName: 'Expensive Tutor' })
+    await seedProfile({ hourlyRateUsd: 10, displayName: 'Cheap Tutor' })
+    await seedProfile({ hourlyRateUsd: 80, displayName: 'Expensive Tutor' })
 
     const { body } = await api('/api/tutors?minRate=50&limit=100')
     for (const item of body.data.items) {
@@ -447,8 +510,8 @@ describe('GET /api/tutors — rate filters — Req 4.7', () => {
   })
 
   it('maxRate excludes profiles above the threshold', async () => {
-    await seedProfile({ hourlyRate: 200, displayName: 'Very Expensive Tutor' })
-    await seedProfile({ hourlyRate: 30, displayName: 'Affordable Tutor' })
+    await seedProfile({ hourlyRateUsd: 200, displayName: 'Very Expensive Tutor' })
+    await seedProfile({ hourlyRateUsd: 30, displayName: 'Affordable Tutor' })
 
     const { body } = await api('/api/tutors?maxRate=100&limit=100')
     for (const item of body.data.items) {

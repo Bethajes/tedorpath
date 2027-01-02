@@ -45,6 +45,7 @@ const TUTOR: TutorDetailDTO = {
   teachingMode: 'BOTH',
   location: 'Addis Ababa',
   hourlyRate: 30,
+  hourlyRateCurrency: 'ETB',
   studentLevels: ['High School', 'University'],
   ...TUTOR_FIELDS,
   languages: ['English', 'Amharic'],
@@ -83,6 +84,8 @@ type Reply =
 interface Stub {
   replies: Reply[]
   calls: string[]
+  /** Full paths including the query string, for assertions about parameters. */
+  queries: string[]
   mock: ReturnType<typeof vi.fn>
 }
 
@@ -100,14 +103,29 @@ function tutorReply(tutor: TutorDetailDTO | null): Reply {
 }
 
 beforeEach(() => {
-  const state: Stub = { replies: [], calls: [], mock: vi.fn() }
+  const state: Stub = { replies: [], calls: [], queries: [], mock: vi.fn() }
 
   state.mock.mockImplementation(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost')
     state.calls.push(url.pathname)
+    state.queries.push(`${url.pathname}${url.search}`)
 
-    // Only the profile endpoint is stubbed. Anything else is a test bug, and
-    // naming it beats a silent default that would hide a wrong request.
+    /*
+     * Two endpoints are stubbed: the profile itself, and the market lookup that
+     * decides which of the tutor's two prices is shown. Everything else is a test
+     * bug, and naming it beats a silent default that would hide a wrong request.
+     *
+     * The market resolves immediately so the profile render is not racing it —
+     * every assertion below is about the page, and the market's own behaviour is
+     * covered by market.test.ts.
+     */
+    if (url.pathname === '/api/onboarding/market') {
+      return Response.json({
+        success: true,
+        data: { market: 'ETB', country: 'ET', detected: true },
+      })
+    }
+
     if (!url.pathname.startsWith('/api/tutors/')) {
       throw new Error(`unexpected request: ${url.pathname}`)
     }
@@ -191,18 +209,57 @@ type ViewQueries = ReturnType<typeof renderView>
  * tests below, once, rather than a hundred times.
  */
 function sectionText(view: ViewQueries, heading: string): string {
-  for (const title of view.container.querySelectorAll('h2')) {
-    // Card > CardHeader > CardTitle
-    if (title.textContent === heading) return title.parentElement?.parentElement?.textContent ?? ''
+  /*
+   * Each section walks forward to the next `<h2>` rather than climbing to a wrapper.
+   *
+   * These sections used to be `<Card>`s — a heading inside a header inside a card —
+   * so climbing two parents found the content. They are now a heading and its prose
+   * with nothing between them, which is the simplification the redesign was for: no
+   * border, no nested box, six fields no longer reading as six cards.
+   *
+   * Walking forward is what fits that shape, and it is also more honest about what is
+   * being asserted: "this text is between this heading and the next one", which is
+   * what a section means. Climbing parents would silently keep working for a layout
+   * that had reintroduced a wrapper, and quietly measure the wrong thing.
+   *
+   * The last section runs to the end of the container, so `Availability` — which is
+   * the final one — is not cut short by the sidebar following it.
+   */
+  const headings = Array.from(view.container.querySelectorAll('h2'))
+
+  for (const title of headings) {
+    if (title.textContent !== heading) continue
+
+    const parts: string[] = []
+    let node = title.nextElementSibling
+
+    while (node && node.tagName !== 'H2') {
+      parts.push(node.textContent ?? '')
+      node = node.nextElementSibling
+    }
+
+    return parts.join(' ')
   }
+
   throw new Error(`no section titled "${heading}"`)
 }
 
-/** The text of the list the page labels `label`, failing if there is no such list. */
+/**
+ * The text of every list the page labels `label`, joined.
+ *
+ * Returns all of them, not the first, because subjects now appear twice by design:
+ * a summary of tags in the header so a visitor can see what this tutor covers before
+ * reading anything, and the full list in the main column. A helper returning only the
+ * first match would let a regression delete the main section entirely and the tests
+ * would keep passing off the header tags — which is exactly the duplication making the
+ * helper's blind spot dangerous.
+ */
 function listText(view: ViewQueries, label: string): string {
-  const list = view.container.querySelector(`ul[aria-label="${label}"]`)
-  if (!list) throw new Error(`no list labelled "${label}"`)
-  return list.textContent ?? ''
+  const lists = view.container.querySelectorAll(`ul[aria-label="${label}"]`)
+  if (lists.length === 0) throw new Error(`no list labelled "${label}"`)
+  return Array.from(lists)
+    .map((list) => list.textContent ?? '')
+    .join(' ')
 }
 
 /** The page's only level-one heading: the tutor's name. */
@@ -212,17 +269,56 @@ function nameHeading(view: ViewQueries): HTMLElement {
   return heading
 }
 
-/** The line under the name, which is the headline. */
+/**
+ * The headline, which sits under the name.
+ *
+ * Found by walking forward from the `h1` rather than by taking its immediate next
+ * sibling. The name and the verification badge now share a row — the badge has to sit
+ * beside the name, not above the headline — so the headline is two siblings down. A
+ * next-sibling lookup silently returns the badge, or nothing, and quietly stops
+ * testing the headline at all.
+ *
+ * Collected until the next element that is not a paragraph, which is the boundary of
+ * this one: the fact list and the subject tags that follow are separate elements and
+ * must not be folded in, or `toContain` would pass on the wrong text.
+ */
 function headlineOf(view: ViewQueries): string {
-  return nameHeading(view).nextElementSibling?.textContent ?? ''
+  // Up to the name-and-badge row, then down to the first paragraph — which is the
+  // headline. The two steps cannot be merged: the row is a sibling of the `h1`, not
+  // a child, so a single forward walk from the `h1` passes over it entirely.
+  const row = nameHeading(view).parentElement
+  const parts: string[] = []
+
+  let node: Element | null = row?.nextElementSibling ?? null
+  while (node && node.tagName === 'P') {
+    parts.push(node.textContent ?? '')
+    node = node.nextElementSibling
+  }
+
+  return parts.join(' ')
 }
 
-/** How this tutor teaches, as the Details list words it. */
+/**
+ * How this tutor teaches, as the header words it.
+ *
+ * Read from the `sr-only` label rather than by matching the rendered words, because
+ * the fact line renders as a middot-separated sentence with no visible label:
+ *
+ *     · Teaches online · Addis Ababa · English
+ *
+ * which reads correctly and carries no "Teaching mode:" text to match on. Each fact
+ * carries its label visually hidden, so the mode is addressable without inventing a
+ * visible heading for one word in a list of four.
+ */
 function teachingModeOf(view: ViewQueries): string | null {
-  for (const term of view.container.querySelectorAll('dt')) {
-    if (term.textContent === 'Teaching mode') return term.nextElementSibling?.textContent ?? null
+  for (const label of view.container.querySelectorAll('.sr-only')) {
+    if (label.textContent !== 'Teaching mode: ') continue
+
+    // The label sits inside the same element as the value.
+    return label.parentElement?.textContent?.replace('Teaching mode: ', '') ?? null
   }
-  throw new Error('the Details list has no teaching mode')
+
+  throw new Error('the header has no teaching mode fact')
 }
 
 /** Renders the page at `/tutors/:id`, so the fetch and its states are real. */
@@ -291,6 +387,18 @@ const uniqueWords = (minLength: number, maxLength: number) =>
  */
 const tutorProfileArbitrary: fc.Arbitrary<TutorDetailDTO> = fc.record({
   id: fc.uuid(),
+  // Weighted towards UNVERIFIED because that is the overwhelming majority of
+  // profiles, and the property claims things about a page that must render the
+  // same way with or without a badge.
+  verificationStatus: fc.constantFrom(
+    'UNVERIFIED' as const,
+    'UNVERIFIED' as const,
+    'UNVERIFIED' as const,
+    'DOCUMENTS_REQUESTED' as const,
+    'DOCUMENTS_RECEIVED' as const,
+    'NEEDS_MORE_INFORMATION' as const,
+    'VERIFIED' as const,
+  ),
   displayName: words(1, 3),
   headline: words(2, 5),
   bio: words(3, 12),
@@ -298,6 +406,7 @@ const tutorProfileArbitrary: fc.Arbitrary<TutorDetailDTO> = fc.record({
   teachingMode: fc.constantFrom('ONLINE', 'IN_PERSON', 'BOTH'),
   location: fc.option(words(1, 2), { nil: null }),
   hourlyRate: fc.option(fc.integer({ min: 0, max: 500 }).map((value) => value / 100), { nil: null }),
+  hourlyRateCurrency: fc.constant('ETB' as const),
   studentLevels: uniqueWords(1, 3),
   ...TUTOR_FIELD_ARBITRARIES,
   languages: uniqueWords(1, 3),
@@ -348,6 +457,138 @@ const FABRICATED_METRIC_PATTERNS: readonly RegExp[] = [
   /\b\d[\d,]*\+?\s*reviews?\b/iu,
   /\b\d+\s*(\/\s*5)\b/u,
 ]
+
+// ---------------------------------------------------------------------------
+// The redesign: hierarchy, and what the page must never claim
+// ---------------------------------------------------------------------------
+
+describe('the redesigned profile', () => {
+  it('leads with the name, the headline, and the request action', () => {
+    const view = renderView(TUTOR)
+
+    // The hero block, in reading order: the name is the h1, and the one action a
+    // visitor came for is on screen without scrolling.
+    expect(nameHeading(view)).toBeInTheDocument()
+    expect(headlineOf(view)).toContain(TUTOR.headline)
+    expect(view.getAllByRole('link', { name: /request/i }).length).toBeGreaterThan(0)
+
+    // The price is deliberately *not* in the hero. It qualifies the decision, and
+    // the decision is made at the end — the panel carries it, beside the button.
+    expect(view.container.querySelector('header')?.textContent).not.toContain('ETB')
+  })
+
+  it('shows no "View subjects" link, because the subjects are right there', () => {
+    const view = renderView(TUTOR)
+
+    // Removed deliberately. It pointed at an anchor roughly two hundred pixels
+    // below, so it was a link whose destination was already on screen — a worse
+    // experience than the tags themselves, which now carry the same information.
+    expect(view.text).not.toMatch(/view subjects/i)
+    expect(view.container.querySelector('a[href="#subjects"]')).toBeNull()
+  })
+
+  it('states the price in the request panel, with nothing to change it', () => {
+    const view = renderView(TUTOR)
+
+    /*
+     * The price sits in the panel, beside the button that commits to a lesson, and
+     * nowhere else on the page. It is the only place a number appears, so a visitor
+     * reads one rate rather than reconciling two.
+     *
+     * There is no control of any kind. The market is decided by the server from the
+     * visitor's country; there was a "Prices shown for Ethiopia  Change" selector
+     * here, and `\bchange\b` appearing anywhere is the regression to catch.
+     */
+    const panel = view.container.querySelector('aside')
+    expect(panel?.textContent).toContain('30 ETB')
+    expect(panel?.textContent).toContain('/ hour')
+
+    // Not in the header.
+    const header = view.container.querySelector('header')
+    expect(header?.textContent).not.toContain('ETB')
+
+    expect(view.text).not.toMatch(/\bchange\b/i)
+    expect(view.text).not.toMatch(/prices shown in/i)
+  })
+
+  it('offers one request action in the panel and one in the header', () => {
+    const view = renderView(TUTOR)
+
+    /*
+     * Two, and worded differently on purpose: the hero says what it does to *this*
+     * tutor, the panel says what it starts. Two links with identical names are two
+     * indistinguishable links to a screen-reader user, and this page is read aloud
+     * more often than it is clicked.
+     */
+    expect(view.getByRole('link', { name: /request this tutor/i })).toBeInTheDocument()
+    expect(view.getByRole('link', { name: /request a lesson/i })).toBeInTheDocument()
+  })
+
+  it('makes only the claims the tutor-review system can support', () => {
+    /*
+     * The important test on this page.
+     *
+     * Nothing is claimed unless the database can produce it: no ratings, no review
+     * counts, no hours taught, no response time, no student count, no testimonials.
+     * The page was checked against a list of the shapes such claims take, so a
+     * future "1,200 lessons taught" would fail here rather than ship.
+     */
+    const { text } = renderView(TUTOR)
+
+    const claims = [
+      /\b\d[\d,]*\.?\d*\s*\/?\s*5\b/u,
+      /\b\d[\d,]*\+?\s*(reviews?|ratings?|testimonials?)\b/iu,
+      /\b\d[\d,]*\+?\s*(lessons?|sessions?|classes?|students?|learners?|families)\b/iu,
+      /\b\d+\s*%\s*(satisfaction|happy|rated|positive|success)/iu,
+      /\breplies?\s+(in|within|usually)/iu,
+      /\b(usually|typically)\s+replies\b/iu,
+      /\btrusted\s+by\b/iu,
+      /\btop\s+(rated|tutor|choice)\b/iu,
+      /\bcertified\b/iu,
+    ]
+
+    for (const claim of claims) {
+      expect(text).not.toMatch(claim)
+    }
+  })
+
+  it('says what is actually true about the price', () => {
+    const view = renderView(TUTOR)
+
+    // The one reassurance about money on the page, and it is checkable: the tutor
+    // sets their own rate and the platform does not convert between markets.
+    expect(view.text).toMatch(/never convert/i)
+    expect(view.text).toMatch(/no payment is taken now/i)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Tedor Verified — only where it has been earned
+// ---------------------------------------------------------------------------
+
+describe('Tedor Verified', () => {
+  const badge = (view: ViewQueries) => view.queryByText(/tedor verified/i)
+
+  it('is shown when an administrator verified the tutor\'s documents', () => {
+    expect(badge(renderView({ ...TUTOR, verified: true }))).not.toBeNull()
+  })
+
+  it('is not shown on the default fixture, which nobody has verified', () => {
+    // Guards the fixture itself: if this ever starts passing because the badge
+    // became unconditional, the test above it stops meaning anything.
+    expect(badge(renderView(TUTOR))).toBeNull()
+  })
+
+  it('sits beside the name rather than replacing it', () => {
+    const view = renderView({ ...TUTOR, verified: true })
+
+    // The name is still the h1 and still comes first in reading order. A badge that
+    // outranked the name would be a claim about the platform competing with the
+    // thing the page is for.
+    expect(nameHeading(view)).toHaveTextContent(TUTOR.displayName)
+    expect(badge(view)?.textContent).toBe('Tedor Verified')
+  })
+})
 
 // ---------------------------------------------------------------------------
 // Property 10
@@ -423,7 +664,18 @@ describe('profile content (Requirement 10.1)', () => {
     const view = renderView(TUTOR)
 
     expect(view.getByText('Addis Ababa')).toBeInTheDocument()
-    expect(view.getByText('30 per hour')).toBeInTheDocument()
+
+    /*
+     * The price, as the brief asks for it: "30 ETB / hour".
+     *
+     * Asserted on the amount and the unit separately because they are two elements —
+     * the size of the number is part of the design, and a single text node could not
+     * carry it. `getAllByText` rather than `getByText` because the rate renders twice,
+     * in the header and in the request panel, and both are the point.
+     */
+    expect(view.getByText('30 ETB')).toBeInTheDocument()
+    expect(view.getByText('/ hour')).toBeInTheDocument()
+
     expect(view.getByRole('list', { name: 'Languages' })).toHaveTextContent('Amharic')
     expect(view.getByText('Weekday evenings')).toBeInTheDocument()
     expect(view.getByText('MSc Mathematics')).toBeInTheDocument()
@@ -433,14 +685,39 @@ describe('profile content (Requirement 10.1)', () => {
   it('omits location and rate entirely when they are null', () => {
     const view = renderView({ ...TUTOR, location: null, hourlyRate: null })
 
-    expect(view.queryByText('per hour')).toBeNull()
+    expect(view.queryByText('/ hour')).toBeNull()
     expect(view.queryByText('Location')).toBeNull()
   })
 
-  it('shows a zero rate rather than treating it as absent', () => {
-    // 0 is a real price. A truthiness check would hide the one tutor who is
-    // free, which is exactly the person a visitor is looking for.
-    expect(renderView({ ...TUTOR, hourlyRate: 0 }).getByText('0 per hour')).toBeInTheDocument()
+  it('shows one price, labelled with the market it is in', () => {
+    // The profile used to carry a second row, "also teaches for international
+    // students", with the tutor's other price in it. On a detail page that reads
+    // as informative, and it is — but it invites the question "which of these two do
+    // I pay?", which a learner cannot answer and should not have to.
+    const view = renderView(TUTOR)
+
+    /*
+     * Exactly one price on the page, in the request panel.
+     *
+     * `getByText` rather than `getAllByText` for this one, deliberately: it throws on
+     * a second match, which is the assertion that matters. The price used to appear
+     * in the header as well, under a divider, so the same tutor read "598.36 ETB /
+     * hour" twice on one screen — and every one of those tests was written with
+     * `getAllByText` and a `toHaveLength(2)`, which described the duplication as
+     * though it were the design.
+     */
+    expect(view.getByText('30 ETB')).toBeInTheDocument()
+    expect(view.getByText('/ hour')).toBeInTheDocument()
+
+    // And nothing anywhere offers the other market's figure.
+    expect(view.container.textContent).not.toMatch(/also teaches|per hour in/i)
+  })
+
+  it('renders a zero rate rather than hiding it', () => {
+    // The API rejects a zero rate, so this cannot come from the server. Kept
+    // because a truthiness check on a price is the kind of thing that looks like
+    // cleanup and quietly starts hiding numbers.
+    expect(renderView({ ...TUTOR, hourlyRate: 0 }).getByText('0 ETB')).toBeInTheDocument()
   })
 
   it('says so plainly when the tutor left a section empty, instead of hiding it', () => {
@@ -468,7 +745,14 @@ describe('profile content (Requirement 10.1)', () => {
     replyWith(tutorReply(TUTOR))
     await renderLoadedPage()
 
-    expect(stub.calls.filter((path) => path.startsWith('/api/tutors'))).toEqual([`/api/tutors/${TUTOR_ID}`])
+    /*
+      Exactly one profile request, for this tutor, and no market on it. The server
+      resolves the market from who is asking, so the page asks for the tutor and
+      nothing else.
+    */
+    expect(stub.queries.filter((path) => path.startsWith('/api/tutors/'))).toEqual([
+      `/api/tutors/${TUTOR_ID}`,
+    ])
   })
 })
 
@@ -525,7 +809,10 @@ describe('missing or unapproved tutor (Requirement 10.2)', () => {
     await userEvent.click(screen.getByRole('button', { name: /try again/i }))
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace')
-    expect(stub.calls.filter((path) => path.startsWith('/api/tutors'))).toHaveLength(2)
+
+    // Two attempts at the profile. The registry is not re-fetched on a retry: it did
+    // not fail, and it is not what decided the price.
+    expect(stub.calls.filter((path) => path.startsWith('/api/tutors/'))).toHaveLength(2)
   })
 
   it('shows a loading state while the request is in flight', () => {
@@ -560,7 +847,14 @@ describe('accessibility (Requirement 10.5)', () => {
     // where that label is checked the way assistive technology reads it.
     const view = renderView(TUTOR)
 
-    expect(view.getByRole('list', { name: 'Subjects' })).toHaveTextContent('Mathematics')
+    // Subjects appear twice — a header summary and the full section — so this asserts
+    // both carry them rather than that one of them does. Student levels and
+    // languages appear once each and are checked as before.
+    const subjectLists = view.getAllByRole('list', { name: 'Subjects' })
+    expect(subjectLists).toHaveLength(2)
+    for (const list of subjectLists) {
+      expect(list).toHaveTextContent('Mathematics')
+    }
     expect(view.getByRole('list', { name: 'Student levels' })).toHaveTextContent('University')
     expect(view.getByRole('list', { name: 'Languages' })).toHaveTextContent('Amharic')
   })

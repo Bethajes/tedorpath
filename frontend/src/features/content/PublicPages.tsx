@@ -8,7 +8,8 @@ import { useAuth } from '@/features/auth/useAuth'
 import type { Paginated } from '@/features/account/types'
 import { getJson, postJson } from '@/lib/api'
 import { describeError } from '@/lib/errors'
-import { EMAIL_CONTACT, SOCIAL_LINKS, telegramHandle, telegramLink, whatsappLink } from '@/lib/contactConfig'
+import { CLIENT_TELEGRAM_CONTACT, clientTelegramLink, emailContact, emailLink, whatsappLink } from '@/lib/contactConfig'
+import { socialPlatforms } from '@/lib/socialConfig'
 import { formatDate } from '@/lib/formatDate'
 import { useAsyncData } from '@/lib/useAsyncData'
 import { usePublicPage } from '@/lib/usePublicPage'
@@ -104,10 +105,13 @@ export function ContactPage() {
   }
 
   const channels = [
-    ['Telegram', telegramHandle(), telegramLink()],
+    ['Telegram', CLIENT_TELEGRAM_CONTACT, clientTelegramLink()],
     ['WhatsApp', 'Message us', whatsappLink()],
-    ['Email', EMAIL_CONTACT, EMAIL_CONTACT && `mailto:${EMAIL_CONTACT}`],
-    ...SOCIAL_LINKS.map(([label, url]) => [label, 'Follow us', url]),
+    ['Email', emailContact(), emailLink()],
+    // Telegram is already first, as the account that answers messages.
+    ...socialPlatforms()
+      .filter((platform) => platform.id !== 'telegram')
+      .map((platform) => [platform.label, 'Follow us', platform.url]),
   ].filter(([, , href]) => href) as [string, string, string][]
 
   return (

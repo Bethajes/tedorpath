@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!--
+Tedor's faceted field. Generated once and committed; see the note on the
+    .tt-facets class in components/brand/surfaces.css for why the navy surfaces
+    carry this instead of a grid.
+
+    Every fill is a brand-ramp blue at low alpha, over the ink-950 surface. The
+    facets are lightest toward the top-right corner and gone by the lower left, so
+    the pattern has a direction and a focal point instead of tiling evenly.
+  -->
+  <g>
+    <polygon points="0.0,0.0 297.8,0.0 0.0,294.6" fill="#1e96e8" fill-opacity="0.076" />
+    <polygon points="297.8,0.0 229.0,297.2 0.0,294.6" fill="#1e96e8" fill-opacity="0.077" />
+    <polygon points="297.8,0.0 526.2,0.0 449.1,254.1" fill="#1e96e8" fill-opacity="0.092" />
+    <polygon points="297.8,0.0 449.1,254.1 229.0,297.2" fill="#1e96e8" fill-opacity="0.085" />
+    <polygon points="526.2,0.0 686.9,0.0 449.1,254.1" fill="#0f78c4" fill-opacity="0.099" />
+    <polygon points="686.9,0.0 759.7,319.8 449.1,254.1" fill="#0f78c4" fill-opacity="0.099" />
+    <polygon points="686.9,0.0 976.2,0.0 854.5,189.9" fill="#0f78c4" fill-opacity="0.113" />
+    <polygon points="686.9,0.0 854.5,189.9 759.7,319.8" fill="#0f78c4" fill-opacity="0.107" />
+    <polygon points="976.2,0.0 1202.6,0.0 854.5,189.9" fill="#104269" fill-opacity="0.122" />
+    <polygon points="1202.6,0.0 1194.8,145.0 854.5,189.9" fill="#104269" fill-opacity="0.123" />
+    <polygon points="1202.6,0.0 1318.8,0.0 1440.5,250.4" fill="#104269" fill-opacity="0.135" />
+    <polygon points="1202.6,0.0 1440.5,250.4 1194.8,145.0" fill="#104269" fill-opacity="0.130" />
+    <polygon points="1318.8,0.0 1600.0,0.0 1440.5,250.4" fill="#104269" fill-opacity="0.140" />
+    <polygon points="1600.0,0.0 1600.0,153.1 1440.5,250.4" fill="#104269" fill-opacity="0.138" />
+    <polygon points="0.0,294.6 229.0,297.2 267.3,510.4" fill="#52b0f0" fill-opacity="0.071" />
+    <polygon points="0.0,294.6 267.3,510.4 0.0,372.6" fill="#52b0f0" fill-opacity="0.067" />
+    <polygon points="229.0,297.2 449.1,254.1 267.3,510.4" fill="#1e96e8" fill-opacity="0.078" />
+    <polygon points="449.1,254.1 430.3,404.4 267.3,510.4" fill="#1e96e8" fill-opacity="0.080" />
+    <polygon points="449.1,254.1 759.7,319.8 675.7,436.7" fill="#1e96e8" fill-opacity="0.093" />
+    <polygon points="449.1,254.1 675.7,436.7 430.3,404.4" fill="#1e96e8" fill-opacity="0.087" />
+    <polygon points="759.7,319.8 854.5,189.9 675.7,436.7" fill="#0f78c4" fill-opacity="0.100" />
+    <polygon points="854.5,189.9 844.5,377.6 675.7,436.7" fill="#0f78c4" fill-opacity="0.100" />
+    <polygon points="854.5,189.9 1194.8,145.0 1098.4,526.5" fill="#0f78c4" fill-opacity="0.112" />
+    <polygon points="854.5,189.9 1098.4,526.5 844.5,377.6" fill="#0f78c4" fill-opacity="0.103" />
+    <polygon points="1194.8,145.0 1440.5,250.4 1098.4,526.5" fill="#104269" fill-opacity="0.117" />
+    <polygon points="1440.5,250.4 1379.3,432.0 1098.4,526.5" fill="#0f78c4" fill-opacity="0.110" />
+    <polygon points="1440.5,250.4 1600.0,153.1 1600.0,427.7" fill="#104269" fill-opacity="0.125" />
+    <polygon points="1440.5,250.4 1600.0,427.7 1379.3,432.0" fill="#104269" fill-opacity="0.116" />
+    <polygon points="0.0,372.6 267.3,510.4 0.0,720.0" fill="#52b0f0" fill-opacity="0.060" />
+    <polygon points="267.3,510.4 313.1,606.7 0.0,720.0" fill="#52b0f0" fill-opacity="0.060" />
+    <polygon points="267.3,510.4 430.3,404.4 507.0,694.0" fill="#52b0f0" fill-opacity="0.073" />
+    <polygon points="267.3,510.4 507.0,694.0 313.1,606.7" fill="#52b0f0" fill-opacity="0.067" />
+    <polygon points="430.3,404.4 675.7,436.7 507.0,694.0" fill="#1e96e8" fill-opacity="0.079" />
+    <polygon points="675.7,436.7 650.7,740.8 507.0,694.0" fill="#52b0f0" fill-opacity="0.075" />
+    <polygon points="675.7,436.7 844.5,377.6 1008.8,654.4" fill="#1e96e8" fill-opacity="0.092" />
+    <polygon points="675.7,436.7 1008.8,654.4 650.7,740.8" fill="#1e96e8" fill-opacity="0.081" />
+    <polygon points="844.5,377.6 1098.4,526.5 1008.8,654.4" fill="#1e96e8" fill-opacity="0.094" />
+    <polygon points="1098.4,526.5 1099.2,744.1 1008.8,654.4" fill="#1e96e8" fill-opacity="0.086" />
+    <polygon points="1098.4,526.5 1379.3,432.0 1450.0,626.3" fill="#0f78c4" fill-opacity="0.100" />
+    <polygon points="1098.4,526.5 1450.0,626.3 1099.2,744.1" fill="#1e96e8" fill-opacity="0.089" />
+    <polygon points="1379.3,432.0 1600.0,427.7 1450.0,626.3" fill="#0f78c4" fill-opacity="0.105" />
+    <polygon points="1600.0,427.7 1600.0,683.4 1450.0,626.3" fill="#0f78c4" fill-opacity="0.098" />
+    <polygon points="0.0,720.0 313.1,606.7 181.1,900.0" fill="#8acdf7" fill-opacity="0.051" />
+    <polygon points="0.0,720.0 181.1,900.0 0.0,900.0" fill="#8acdf7" fill-opacity="0.041" />
+    <polygon points="313.1,606.7 507.0,694.0 181.1,900.0" fill="#52b0f0" fill-opacity="0.058" />
+    <polygon points="507.0,694.0 463.9,900.0 181.1,900.0" fill="#8acdf7" fill-opacity="0.053" />
+    <polygon points="507.0,694.0 650.7,740.8 774.8,900.0" fill="#52b0f0" fill-opacity="0.064" />
+    <polygon points="507.0,694.0 774.8,900.0 463.9,900.0" fill="#52b0f0" fill-opacity="0.059" />
+    <polygon points="650.7,740.8 1008.8,654.4 774.8,900.0" fill="#52b0f0" fill-opacity="0.070" />
+    <polygon points="1008.8,654.4 988.7,900.0 774.8,900.0" fill="#52b0f0" fill-opacity="0.068" />
+    <polygon points="1008.8,654.4 1099.2,744.1 1227.2,900.0" fill="#1e96e8" fill-opacity="0.076" />
+    <polygon points="1008.8,654.4 1227.2,900.0 988.7,900.0" fill="#52b0f0" fill-opacity="0.071" />
+    <polygon points="1099.2,744.1 1450.0,626.3 1227.2,900.0" fill="#1e96e8" fill-opacity="0.079" />
+    <polygon points="1450.0,626.3 1411.8,900.0 1227.2,900.0" fill="#1e96e8" fill-opacity="0.076" />
+    <polygon points="1450.0,626.3 1600.0,683.4 1600.0,900.0" fill="#1e96e8" fill-opacity="0.083" />
+    <polygon points="1450.0,626.3 1600.0,900.0 1411.8,900.0" fill="#1e96e8" fill-opacity="0.077" />
+  </g>
+  <!-- Two arcs: the surface's one large curve, kept fainter than the facets. -->
+  <g fill="none" stroke="#8acdf7">
+    <circle cx="1290" cy="150" r="470" stroke-opacity="0.10" stroke-width="1.5" />
+    <circle cx="1290" cy="150" r="700" stroke-opacity="0.06" stroke-width="1.5" />
+  </g>
+</svg>

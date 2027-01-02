@@ -26,6 +26,10 @@ export const RequestTutorPage = lazy(() =>
 
 export const AboutPage = lazy(() => import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })))
 
+export const HowItWorksPage = lazy(() =>
+  import('@/pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })),
+)
+
 const content = () => import('@/features/content/PublicPages')
 export const ContactPage = lazy(() => content().then((m) => ({ default: m.ContactPage })))
 export const FaqPage = lazy(() => content().then((m) => ({ default: m.FaqPage })))

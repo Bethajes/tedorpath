@@ -1,14 +1,14 @@
 import { countrySlug, toPlaceSlug } from '../../lib/countries.js'
 import { notifyAdmins, notifyUser } from '../../lib/notify.js'
 import { prisma } from '../../lib/prisma.js'
+import { listMarkets, toRate } from '../tutors/service.js'
 import { assignSlug } from './slug.js'
 import { validateProfileCompleteness } from './validation.js'
 
 /** Columns a tutor may write. Anything not listed here cannot be written. */
 const WRITABLE = [
   'displayName', 'headline', 'bio', 'location', 'profilePhotoUrl', 'teachingMode', 'studentLevels',
-  'languages', 'availability', 'hourlyRate', 'experience', 'education', 'countryCode', 'city', 'currency',
-  'experienceYears', 'qualificationLevel', 'gender', 'availableDays', 'availableTimes', 'institution',
+  'languages', 'availability', 'experience', 'education', 'countryCode', 'city', 'experienceYears', 'qualificationLevel', 'gender', 'availableDays', 'availableTimes', 'institution',
   'fieldOfStudy', 'department', 'contactPhone', 'grade8Result', 'grade12Result', 'entranceExamResult',
 ]
 
@@ -26,14 +26,62 @@ function toColumns(data) {
   return columns
 }
 
-const WITH_SUBJECTS = { subjects: { include: { subject: true } } }
+const WITH_SUBJECTS = { subjects: { include: { subject: true } }, rates: true }
 
-/** The owner's own view. Internal admin notes and the checklist stay out. */
+/** A submitted price for a market we do not sell in. */
+class UnsupportedMarket extends Error {
+  constructor(codes) {
+    super(`Unsupported market: ${codes.join(', ')}`)
+    this.fields = codes.map((code) => ({ field: `rates.${code}`, message: `We do not offer prices in ${code}.` }))
+  }
+}
+
+/**
+ * The submitted prices as rows, or null when the request says nothing about them,
+ * so that editing something else can never wipe a tutor's prices.
+ *
+ * `rates` is a map keyed by market, so a new market is a row in `markets` and not
+ * a change here. `hourlyRateEtb` and `hourlyRateUsd` are the older shape, still
+ * accepted from a page a tutor already has open. A market sent as null gets no
+ * row: "I do not sell there" is not the same as a price of zero.
+ */
+async function rateRows({ rates, hourlyRateEtb, hourlyRateUsd }) {
+  const submitted = { ...rates }
+  if (hourlyRateEtb !== undefined) submitted.ETB = hourlyRateEtb
+  if (hourlyRateUsd !== undefined) submitted.USD = hourlyRateUsd
+  if (Object.keys(submitted).length === 0) return null
+
+  const offered = new Set((await listMarkets()).map((market) => market.code))
+  const unknown = Object.keys(submitted).filter((code) => !offered.has(code))
+  if (unknown.length > 0) throw new UnsupportedMarket(unknown)
+
+  return Object.entries(submitted)
+    .filter(([, amount]) => amount != null)
+    .map(([marketCode, amount]) => ({ marketCode, amount }))
+}
+
+const ratesMap = (rates) => Object.fromEntries(rates.map((rate) => [rate.marketCode, toRate(rate.amount)]))
+
+const invalidRates = (error) => ({
+  success: false,
+  code: 'VALIDATION_ERROR',
+  message: 'Please check the rate fields.',
+  fields: error.fields,
+})
+
+/**
+ * The owner's own view. Internal admin notes and the checklist stay out. It
+ * carries every price the tutor set; visitors only ever get one of them.
+ */
 function toOwnProfile(profile) {
+  const rates = ratesMap(profile.rates)
   return {
     id: profile.id,
     slug: profile.slug,
     ...Object.fromEntries(WRITABLE.map((key) => [key, profile[key]])),
+    rates,
+    hourlyRateEtb: rates.ETB ?? null,
+    hourlyRateUsd: rates.USD ?? null,
     countrySlug: countrySlug(profile.countryCode),
     profileStatus: profile.profileStatus,
     verificationStatus: profile.verificationStatus,
@@ -79,6 +127,10 @@ export async function createTutorProfile(userId, data) {
       }
     }
 
+    // Checked before anything is written, and written in the same statement, so a
+    // rejected price never leaves a profile behind without one.
+    const rates = await rateRows(data)
+
     const profile = await prisma.tutorProfile.create({
       data: {
         // Placeholder until the teaching step of the wizard is saved.
@@ -89,6 +141,7 @@ export async function createTutorProfile(userId, data) {
         // Status is never taken from the request.
         profileStatus: 'DRAFT',
         verificationStatus: 'UNVERIFIED',
+        ...(rates?.length && { rates: { create: rates } }),
         ...(data.subjectIds?.length && {
           subjects: { create: data.subjectIds.map((id) => ({ subject: { connect: { id } } })) },
         }),
@@ -98,6 +151,7 @@ export async function createTutorProfile(userId, data) {
 
     return { success: true, data: toOwnProfile(profile) }
   } catch (error) {
+    if (error instanceof UnsupportedMarket) return invalidRates(error)
     console.error('Error creating tutor profile:', error)
     return {
       success: false,
@@ -136,13 +190,7 @@ export async function updateTutorProfile(userId, data) {
     // is always the one owned by the session user.
     const profile = await prisma.tutorProfile.findUnique({
       where: { userId },
-      include: {
-        subjects: {
-          include: {
-            subject: true,
-          },
-        },
-      },
+      include: WITH_SUBJECTS,
     })
 
     if (!profile) {
@@ -175,6 +223,11 @@ export async function updateTutorProfile(userId, data) {
       }
     }
 
+    // The stored set becomes exactly what was sent, so a market the tutor drops
+    // does not linger from an earlier draft.
+    const rates = await rateRows(data)
+    if (rates) updateData.rates = { deleteMany: {}, create: rates }
+
     const updatedProfile = await prisma.tutorProfile.update({
       where: { userId },
       data: updateData,
@@ -192,6 +245,7 @@ export async function updateTutorProfile(userId, data) {
 
     return { success: true, data: toOwnProfile(updatedProfile) }
   } catch (error) {
+    if (error instanceof UnsupportedMarket) return invalidRates(error)
     console.error('Error updating tutor profile:', error)
     return {
       success: false,
@@ -214,13 +268,7 @@ export async function getMyTutorProfile(userId) {
   try {
     const profile = await prisma.tutorProfile.findUnique({
       where: { userId },
-      include: {
-        subjects: {
-          include: {
-            subject: true,
-          },
-        },
-      },
+      include: WITH_SUBJECTS,
     })
 
     if (!profile) {
@@ -280,13 +328,7 @@ export async function submitTutorProfile(userId) {
     // Get full profile with subjects
     const profile = await prisma.tutorProfile.findUnique({
       where: { userId },
-      include: {
-        subjects: {
-          include: {
-            subject: true,
-          },
-        },
-      },
+      include: WITH_SUBJECTS,
     })
 
     if (!profile) {
@@ -328,8 +370,7 @@ export async function submitTutorProfile(userId) {
       headline: profile.headline,
       bio: profile.bio,
       teachingMode: profile.teachingMode,
-      hourlyRate: profile.hourlyRate,
-      currency: profile.currency,
+      rates: ratesMap(profile.rates),
       countryCode: profile.countryCode,
       city: profile.city,
       contactPhone: profile.contactPhone,
