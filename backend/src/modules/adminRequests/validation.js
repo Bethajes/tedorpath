@@ -41,6 +41,8 @@ export const listQuerySchema = z
     page: queryInt(1, { min: 1, max: 100_000, label: 'page' }),
     limit: queryInt(DEFAULT_LIMIT, { min: 1, max: MAX_LIMIT, label: 'limit' }),
     status: z.enum(STATUS_FILTER_VALUES).optional().default('all'),
+    // Requests that have a tutor, or that are still waiting for one.
+    matched: z.enum(['yes', 'no']).optional(),
     q: z
       .string()
       .trim()
@@ -52,6 +54,7 @@ export const listQuerySchema = z
     page: value.page,
     limit: value.limit,
     status: value.status,
+    matched: value.matched,
     search: value.q,
   }))
 

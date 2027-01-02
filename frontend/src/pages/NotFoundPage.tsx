@@ -22,7 +22,7 @@ export function NotFoundPage() {
           </Link>
           <Link
             to="/request-tutor"
-            className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-5 py-2.5 text-[0.95rem] font-medium text-white shadow-sm transition-colors hover:bg-brand-700"
+            className="inline-flex items-center justify-center rounded-lg bg-accent-500 px-5 py-2.5 text-[0.95rem] font-medium text-white shadow-sm transition-colors hover:bg-accent-600"
           >
             Find a Tutor
           </Link>

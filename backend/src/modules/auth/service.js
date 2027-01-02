@@ -35,6 +35,7 @@ export const PUBLIC_USER_SELECT = {
   accountType: true,
   status: true,
   emailVerifiedAt: true,
+  // Also decides which of a tutor's prices this person sees.
   countryCode: true,
   city: true,
   timezone: true,

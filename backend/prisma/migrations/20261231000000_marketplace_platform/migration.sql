@@ -277,10 +277,12 @@ ALTER TABLE "payout_requests" ADD CONSTRAINT "payout_requests_tutorProfileId_fke
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "tutor_requests"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Existing tables
+-- IF NOT EXISTS: a development copy that already has the market prices and the
+-- request wizard (see 20270103000000) has two of these columns and not a third.
 ALTER TABLE "users"
     ADD COLUMN "accountType" "AccountType" NOT NULL DEFAULT 'STUDENT',
     ADD COLUMN "status" "UserStatus" NOT NULL DEFAULT 'ACTIVE',
-    ADD COLUMN "countryCode" CHAR(2),
+    ADD COLUMN IF NOT EXISTS "countryCode" CHAR(2),
     ADD COLUMN "city" VARCHAR(120),
     ADD COLUMN "timezone" VARCHAR(64),
     ADD COLUMN "emailNotifications" BOOLEAN NOT NULL DEFAULT true;
@@ -291,13 +293,14 @@ ALTER TABLE "subjects" ALTER COLUMN "description" TYPE VARCHAR(1000);
 
 ALTER TABLE "tutor_requests"
     ADD COLUMN "childId" UUID,
-    ADD COLUMN "countryCode" CHAR(2),
+    ADD COLUMN IF NOT EXISTS "countryCode" CHAR(2),
     ADD COLUMN "city" VARCHAR(120),
     ADD COLUMN "deletedAt" TIMESTAMP(3);
 CREATE INDEX IF NOT EXISTS "tutor_requests_tutorProfileId_idx" ON "tutor_requests"("tutorProfileId");
 ALTER TABLE "tutor_requests" ADD CONSTRAINT "tutor_requests_childId_fkey" FOREIGN KEY ("childId") REFERENCES "child_profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "tutor_profiles"
+    ADD COLUMN IF NOT EXISTS "hourlyRate" DECIMAL(10,2),
     ADD COLUMN "slug" VARCHAR(140),
     ADD COLUMN "countryCode" CHAR(2),
     ADD COLUMN "city" VARCHAR(120),

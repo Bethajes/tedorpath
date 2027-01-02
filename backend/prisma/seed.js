@@ -31,6 +31,7 @@ if (NODE_ENV === 'production') {
 // a driver adapter, so constructing one directly throws. Importing this also
 // loads dotenv, so DATABASE_URL resolves the same way the app resolves it.
 const { prisma, closePrisma } = await import('../src/lib/prisma.js');
+const { seedBaseData } = await import('./base-data.js');
 
 /**
  * Demo tutors (Requirements 13.1–13.3).
@@ -52,7 +53,6 @@ const DEMO_TUTORS = [
     countryCode: 'ET',
     city: 'Addis Ababa',
     citySlug: 'addis-ababa',
-    currency: 'ETB',
     experienceYears: 8,
     name: 'Demo Tutor 1',
     displayName: 'Demo Tutor 1',
@@ -62,7 +62,7 @@ const DEMO_TUTORS = [
     teachingMode: 'ONLINE',
     studentLevels: ['High School', 'University'],
     languages: ['English', 'Amharic'],
-    hourlyRate: 400,
+    rates: { ETB: 900, USD: 12 },
     availability: 'Weekday evenings and Saturday mornings.',
     experience: 'Demo data: 8 years of classroom teaching.',
     education: 'Demo data: BSc in Mathematics.',
@@ -75,7 +75,6 @@ const DEMO_TUTORS = [
     countryCode: 'ET',
     city: 'Addis Ababa',
     citySlug: 'addis-ababa',
-    currency: 'ETB',
     experienceYears: 4,
     name: 'Demo Tutor 2',
     displayName: 'Demo Tutor 2',
@@ -85,7 +84,7 @@ const DEMO_TUTORS = [
     teachingMode: 'BOTH',
     studentLevels: ['University', 'Adult Learning'],
     languages: ['English'],
-    hourlyRate: 650,
+    rates: { ETB: 1500, USD: 20 },
     availability: 'Flexible; weekends preferred.',
     experience: 'Demo data: software engineer with a side tutoring practice.',
     education: 'Demo data: MSc in Computer Science.',
@@ -98,7 +97,6 @@ const DEMO_TUTORS = [
     countryCode: 'ET',
     city: 'Adama',
     citySlug: 'adama',
-    currency: 'ETB',
     experienceYears: 5,
     name: 'Demo Tutor 3',
     displayName: 'Demo Tutor 3',
@@ -108,7 +106,7 @@ const DEMO_TUTORS = [
     teachingMode: 'IN_PERSON',
     studentLevels: ['Primary School', 'High School'],
     languages: ['English', 'Amharic', 'Afaan Oromo'],
-    hourlyRate: 300,
+    rates: { ETB: 500 },
     availability: 'Monday to Thursday, afternoons.',
     experience: 'Demo data: 5 years teaching ESL and exam prep.',
     education: 'Demo data: BA in English Literature.',
@@ -156,6 +154,7 @@ async function seedDemoTutors(subjectsByName) {
     const {
       // Not a profile column: it is resolved into the join rows below.
       subjects: _subjectNames,
+      rates: priceByMarket,
       // The user is linked by id, not stored on the profile.
       email: _email,
       name: _name,
@@ -179,12 +178,19 @@ async function seedDemoTutors(subjectsByName) {
       });
     }
 
+    await prisma.tutorProfileRate.deleteMany({ where: { tutorProfileId: profile.id } });
+    await prisma.tutorProfileRate.createMany({
+      data: Object.entries(priceByMarket).map(([marketCode, amount]) => ({ tutorProfileId: profile.id, marketCode, amount })),
+    });
+
     console.log(`   ✓ ${demo.displayName} <${demo.email}> — ${demo.subjects.join(', ')}`);
   }
 }
 
 async function main() {
   const subjectsByName = await seedSubjects();
+  // Countries, currencies and curricula, without which the request form is empty.
+  await seedBaseData();
   await seedDemoTutors(subjectsByName);
   console.log('✅  Seeding complete.');
 }

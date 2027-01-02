@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TUTOR_FIELDS, TUTOR_FIELD_ARBITRARIES } from '@/test/tutorFields'
 
 import { HomePage } from './HomePage'
+import { PageShell } from '@/components/layout/PageShell'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { resetAuthState } from '@/features/auth/authStore'
 import type { PublicStats, TutorCardDTO } from '@/features/tutors/tutors.types'
@@ -18,8 +19,8 @@ import type { PublicStats, TutorCardDTO } from '@/features/tutors/tutors.types'
  * `AuthProvider` + `MemoryRouter` because PageShell renders the Navbar (which
  * reads auth) and ScrollToHash (which reads the location).
  *
- * `matchMedia` is stubbed because jsdom never matches a media query, and
- * TedorLearningGraphic checks `prefers-reduced-motion` on mount.
+ * `matchMedia` is stubbed because jsdom never matches a media query, and the
+ * scroll `Reveal` wrapper reads `prefers-reduced-motion` on mount.
  */
 
 let fetchMock: ReturnType<typeof vi.fn>
@@ -65,6 +66,7 @@ function makeTutor(overrides: Partial<TutorCardDTO> = {}): TutorCardDTO {
     teachingMode: 'ONLINE',
     location: 'Addis Ababa',
     hourlyRate: 50,
+    hourlyRateCurrency: 'ETB',
     studentLevels: ['High School'],
     ...TUTOR_FIELDS,
     languages: ['English'],
@@ -134,6 +136,7 @@ const tutorArbitrary: fc.Arbitrary<TutorCardDTO> = fc.record({
   teachingMode: fc.constant('ONLINE' as const),
   location: fc.constant('Addis Ababa'),
   hourlyRate: fc.integer({ min: 1, max: 200 }),
+  hourlyRateCurrency: fc.constant('ETB' as const),
   studentLevels: fc.constant(['High School']),
   ...TUTOR_FIELD_ARBITRARIES,
   languages: fc.constant(['English']),
@@ -152,11 +155,9 @@ const statsArbitrary: fc.Arbitrary<PublicStats> = fc.record({
 /**
  * Resolves once the page's data-driven sections have settled.
  *
- * `tutors` is no longer asserted here: the homepage does not list profiles, so
- * the directory response now only drives the tutor pips in
- * LearnerTutorConnection, which renders `<a>` elements rather than cards.
- * Waiting on the stats value is enough to know the page has finished its
- * fetches.
+ * `tutors` is no longer asserted here: the homepage shows no profiles at all, so
+ * the directory response drives nothing on this page. Waiting on the stats value
+ * is enough to know the page has finished its fetches.
  */
 async function waitForPageData(stats: PublicStats) {
   await waitFor(() => {
@@ -214,10 +215,10 @@ describe('HomePage — Property 1: exactly one h1', () => {
 
     await waitForPageData({ approvedTutors: 99, subjects: 40, universities: 6, countries: 5 })
 
-    // The page's many h2/h3 sections must not introduce a second h1, whatever
+    // The page's many h2 sections must not introduce a second h1, whatever
     // the API returned.
     expect(container.querySelectorAll('h1')).toHaveLength(1)
-    expect(container.querySelectorAll('h3').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('h2').length).toBeGreaterThan(0)
   })
 })
 
@@ -282,25 +283,104 @@ describe('HomePage — section order', () => {
     expect(labelled).toEqual([
       'learn-heading',
       'services-heading',
-      'learning-journey-heading',
-      'featured-tutors-heading',
       'stats-heading',
-      'verification-steps-heading',
-      'trust-heading',
       'international-heading',
-      'become-a-tutor-heading',
       'faq-heading',
     ])
+    // The trust section moved to /about, so the homepage no longer carries it
+    // or its anchor.
+    expect(container.querySelector('#why-tedor')).toBeNull()
+    // Neither does the learner/tutor connection section, which now lives on
+    // /how-it-works.
+    expect(container.querySelector('#connection-heading')).toBeNull()
   })
 
-  it('provides the anchor targets the navbar and footer link to', () => {
+  it('every anchor any link points at exists on this page', () => {
     stubPage({ tutors: [], stats: statsResponse() })
     const { container } = renderHomePage()
 
-    // The one the navbar's "How It Works" entry resolves to.
-    expect(container.querySelector('#how-it-works')).not.toBeNull()
+    // Derived from the rendered chrome rather than hardcoded, so removing a
+    // section and forgetting the link that pointed at it fails here instead of
+    // shipping a link that scrolls nowhere. Both forms count: "/#x" from the
+    // navbar/footer, "#x" from a link already on the page.
+    const links = Array.from(container.querySelectorAll('a[href]'))
+      .map((link) => link.getAttribute('href') ?? '')
+      .filter((href) => href.length > 1)
+      .flatMap((href) => {
+        // An anchor on another page ("/exams#grade-6") is that page's to provide.
+        const target = /^\/?#/.test(href) ? href.slice(href.indexOf('#')) : ''
+        // An empty target is a link to the current page, not a dead anchor.
+        return target.length > 1 ? [target] : []
+      })
+
+    for (const anchor of links) {
+      expect(container.querySelector(anchor), `no target for ${anchor}`).not.toBeNull()
+    }
+
+    // The learning journey lives on /how-it-works now, so the homepage carries
+    // no such anchor and both the navbar and the footer address the page.
+    expect(container.querySelector('#how-it-works')).toBeNull()
+    expect(links).not.toContain('/#how-it-works')
+    const howItWorks = Array.from(container.querySelectorAll('a[href]'))
+      .map((a) => a.getAttribute('href'))
+      .filter((href) => href === '/how-it-works')
+    expect(howItWorks.length).toBeGreaterThan(0)
   })
 
+  it('no longer offers a homepage subject index, and nothing links to one', () => {
+    stubPage({ tutors: [], stats: statsResponse() })
+    const { container } = renderHomePage()
+
+    expect(container.querySelector('#subjects')).toBeNull()
+    // The hero's search card keeps its own "What do you want to learn?"
+    // heading, so the section is identified by the copy only it had.
+    expect(screen.queryByText(/find support across school subjects/i)).toBeNull()
+
+    // A dangling '/#subjects' would still resolve as a valid route, so it has
+    // to be checked as a string.
+    const hrefs = Array.from(container.querySelectorAll('a[href]')).map((a) => a.getAttribute('href'))
+    expect(hrefs).not.toContain('/#subjects')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The announcement strip is gone from the site, not just from this page
+// ---------------------------------------------------------------------------
+
+describe('HomePage — no announcement strip above the header', () => {
+  it('renders the navbar without the notice on the homepage', () => {
+    stubPage({ tutors: [], stats: statsResponse() })
+    const { container } = renderHomePage()
+
+    expect(screen.queryByText(/tutor profiles are reviewed by our team/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /apply to teach/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /dismiss announcement/i })).toBeNull()
+
+    // The header opens straight into the dark bar.
+    const header = container.querySelector('header')
+    expect(header?.firstElementChild?.className ?? '').not.toMatch(/notice/)
+  })
+
+  it('renders no notice on an interior page either', () => {
+    // This used to be suppressed per route — the homepage opted out while every
+    // other page kept the strip. The strip is gone, so the route has stopped
+    // mattering and asserting it here is what stops it coming back on /tutors or
+    // /how-it-works.
+    stubPage({ tutors: [], stats: statsResponse() })
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/tutors']}>
+          <PageShell>
+            <p>Directory</p>
+          </PageShell>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+
+    expect(screen.queryByText(/tutor profiles are reviewed by our team/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /apply to teach/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /dismiss announcement/i })).toBeNull()
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -338,21 +418,19 @@ describe('HomePage — every link resolves to a real route', () => {
     }
   })
 
-  it('links a real tutor to their /tutors/:id profile route', async () => {
+  it('links no tutor profile at all, whatever the directory returns', async () => {
     const tutor = makeTutor({ id: '22222222-2222-4222-8222-222222222222' })
     stubPage({ tutors: [tutor], stats: statsResponse() })
     const { container } = renderHomePage()
 
-    // The homepage no longer lists profile cards, but the tutors it does show
-    // come from the same directory response, so their links still have to
-    // resolve to a real profile route. LearnerTutorConnection labels them with
-    // the first name only.
-    await waitFor(() => {
-      expect(screen.getByText('Alice Tutor')).toBeInTheDocument()
-    })
+    // The homepage shows no profiles — not cards, not names in a connecting
+    // column. The directory and /how-it-works are the pages that do, so a tutor
+    // in the response must not leak a /tutors/:id link onto this page.
+    await waitForPageData(statsResponse())
 
     const hrefs = Array.from(container.querySelectorAll('a[href]')).map((a) => a.getAttribute('href'))
-    expect(hrefs).toContain(`/tutors/${tutor.slug}`)
+    expect(hrefs).not.toContain(`/tutors/${tutor.id}`)
+    expect(screen.queryByRole('link', { name: /^alice/i })).toBeNull()
   })
 })
 

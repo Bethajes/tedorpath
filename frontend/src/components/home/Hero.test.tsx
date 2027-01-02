@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Hero } from './Hero'
+import { HERO_PHOTOS } from './heroPhotos'
 import { OTHER_SUBJECT_ENTRY, SUBJECT_GROUPS } from './subjectCatalog'
 import { EDUCATION_LEVELS, LEARNING_MODES, SUBJECTS } from '@/features/tutorRequest/tutorRequest.constants'
 
@@ -200,31 +201,36 @@ describe('Hero — content and secondary action', () => {
     renderHero()
 
     // The paragraph under the headline names the subject families and both
-    // teaching modes. The two remaining categories — school support and exam
-    // preparation — live in the trust point below the search card rather than in
-    // the same sentence, because Requirement 2.2 asks the hero to cover them,
-    // not that one paragraph has to. Asserted over the whole hero so the
-    // requirement is what is being tested.
+    // teaching modes. Requirement 2.2 asks the hero to cover the families, not
+    // that one sentence has to: the subject tiles on the collage carry four more,
+    // and "and more" is what the paragraph offers for the rest.
     const paragraph = screen.getByText(/connect with carefully reviewed tutors/i)
     expect(paragraph.textContent).toMatch(/online or in person/i)
 
     const { container } = renderHero()
     const hero = container.textContent ?? ''
     for (const phrase of [
-      /school/i,
+      /mathematics/i,
+      /science/i,
+      /languages/i,
+      /technology/i,
       /university/i,
-      /professional skills/i,
-      /exam preparation/i,
     ]) {
       expect(hero, `hero is missing ${phrase}`).toMatch(phrase)
     }
   })
 
-  it('links a secondary "Become a Tutor" to the onboarding route', () => {
+  it('keeps one call to action, and does not duplicate it', () => {
     renderHero()
 
-    const link = screen.getByRole('link', { name: /become a tutor/i })
-    expect(link.getAttribute('href')).toBe('/become-a-tutor')
+    // The search card's button is the hero's action. There is no second
+    // "Find a Tutor" beside it pointing at the same directory, and no secondary
+    // "Become a Tutor" either: /become-a-tutor is a navbar and footer link away,
+    // and a second button under the search card competed with the one thing the
+    // hero is for. Requirement 2.4.
+    expect(screen.getAllByRole('button', { name: /find a tutor/i })).toHaveLength(1)
+    expect(screen.queryAllByRole('link', { name: /find a tutor/i })).toHaveLength(0)
+    expect(screen.queryByRole('link', { name: /become a tutor/i })).toBeNull()
   })
 
   it('keeps the international badge', () => {
@@ -232,22 +238,77 @@ describe('Hero — content and secondary action', () => {
     expect(screen.getByText(/international tutoring marketplace/i)).toBeInTheDocument()
   })
 
-  it('shows trust points with no numbers in them', () => {
-    renderHero()
+  it('states no number anywhere in the hero', () => {
+    const { container } = renderHero()
 
-    const list = screen.getByRole('list')
-    const points = Array.from(list.querySelectorAll('li')).map((li) => li.textContent ?? '')
-
-    expect(points.length).toBeGreaterThanOrEqual(3)
-    for (const point of points) {
-      // No statistic, rating or count may be implied here: the real counts live
-      // in the stats section, sourced from the API.
-      expect(point).not.toMatch(/\d/)
-    }
+    // The real counts live in the stats section, sourced from the API, and
+    // nothing else on the page is allowed to print one. Requirement 2.8: a trust
+    // point that quietly implied a scale claim would undercut that section.
+    expect(container.textContent ?? '').not.toMatch(/\d/)
   })
 
-  it('still embeds the learning graphic, which owns the reduced-motion behaviour', () => {
+  it('puts the people first in the right-hand column', () => {
     renderHero()
-    expect(screen.getByRole('img', { name: /learning journey/i })).toBeInTheDocument()
+
+    // The visual is three photographs of learners and tutors, and nothing else.
+    const images = screen.getAllByRole('img')
+    expect(images).toHaveLength(HERO_PHOTOS.length)
+    for (const image of images) {
+      expect(image).toHaveAttribute('alt')
+      expect(image.getAttribute('alt')?.length ?? 0).toBeGreaterThan(20)
+    }
+    expect(screen.queryByRole('img', { name: /learning journey|path to your goal/i })).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The ambient field: decoration, and only decoration
+// ---------------------------------------------------------------------------
+
+describe('Hero — the ambient background field', () => {
+  it('is hidden from assistive technology and holds nothing focusable', () => {
+    renderHero()
+
+    // One `aria-hidden` wrapper covers all five marks, which is why the field can
+    // be as dense as it likes without a screen reader announcing a helix.
+    const field = document.querySelector('.hf')
+    expect(field).not.toBeNull()
+    expect(field).toHaveAttribute('aria-hidden', 'true')
+
+    // Purely decorative means purely decorative: no role, no label, no tab stop,
+    // and nothing that a pointer could be aimed at.
+    expect(field?.querySelectorAll('[role]')).toHaveLength(0)
+    expect(field?.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(0)
+    expect(field?.textContent?.trim() ?? '').toBe('')
+
+    // And the drawings it is made of are not announced as images either.
+    expect(screen.getAllByRole('img')).toHaveLength(HERO_PHOTOS.length)
+  })
+
+  it('states no fact: no number, no count, no claim, no label', () => {
+    renderHero()
+
+    // The marks are the subject matter of a learning and technology marketplace,
+    // never a claim about it. Requirement 14.1: nothing on this page may imply
+    // scale, quality or accreditation, and a decorative layer is the easiest
+    // place for such a thing to be added by accident.
+    const field = document.querySelector('.hf')
+    const marks = Array.from(field?.querySelectorAll('svg') ?? [])
+
+    expect(marks.length).toBeGreaterThanOrEqual(5)
+    for (const mark of marks) {
+      expect(mark.getAttribute('aria-hidden') ?? 'true').toBe('true')
+      expect(mark.textContent ?? '').toBe('')
+    }
+
+    const hero = document.querySelector('.tt-hero')?.textContent ?? ''
+    for (const claim of [
+      /\b\d/,
+      /free trial/i,
+      /certified|accredited|verified|background check/i,
+      /guaranteed/i,
+    ]) {
+      expect(hero, `hero must not claim ${claim}`).not.toMatch(claim)
+    }
   })
 })

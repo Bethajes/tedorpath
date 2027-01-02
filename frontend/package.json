@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/caveat": "^6.0.3",
     "@hookform/resolvers": "^5.9.1",
     "clsx": "^2.1.1",
     "react": "^19.2.8",

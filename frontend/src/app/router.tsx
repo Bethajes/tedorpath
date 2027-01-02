@@ -29,6 +29,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: page(<Pages.HomePage />) },
       { path: '/about', element: page(<Pages.AboutPage />) },
+      { path: '/how-it-works', element: page(<Pages.HowItWorksPage />) },
       { path: '/services', element: page(<Pages.ServicesPage />) },
       { path: '/online-tutoring', element: page(<Pages.OnlineTutoringPage />) },
       { path: '/subjects', element: page(<Pages.SubjectsPage />) },
@@ -71,6 +72,9 @@ export const router = createBrowserRouter([
 
       { path: '/admin/login', element: <Navigate to="/login" replace state={{ from: '/admin' }} /> },
       { path: '/admin', element: admin(<Admin.AdminDashboardPage />) },
+      { path: '/admin/analytics', element: admin(<Admin.AdminAnalyticsPage />) },
+      { path: '/admin/matching', element: admin(<Admin.AdminMatchingPage />) },
+      { path: '/admin/site-stats', element: admin(<Admin.AdminSiteStatsPage />) },
       { path: '/admin/requests', element: admin(<Admin.AdminRequestsPage />) },
       { path: '/admin/requests/:id', element: admin(<Admin.AdminRequestDetailPage />) },
       { path: '/admin/tutors', element: admin(<Admin.AdminTutorsPage />) },

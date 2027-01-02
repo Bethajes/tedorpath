@@ -126,7 +126,7 @@ export function ButtonLink({
       className={cn(
         'inline-flex items-center justify-center rounded-lg px-5 py-3 text-[0.95rem] font-medium transition-colors',
         variant === 'primary' && 'bg-brand-600 text-white hover:bg-brand-700',
-        variant === 'accent' && 'bg-accent-500 text-ink-950 hover:bg-accent-400',
+        variant === 'accent' && 'bg-accent-500 text-white hover:bg-accent-600',
         variant === 'outline' && 'border border-ink-200 bg-white text-ink-800 hover:bg-ink-50',
         className,
       )}

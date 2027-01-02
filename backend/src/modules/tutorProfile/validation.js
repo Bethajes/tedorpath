@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { countryCode, currencyCode } from '../../lib/schemas.js'
+import { countryCode } from '../../lib/schemas.js'
 import { PHONE_PATTERN } from '../../lib/validators.js'
 
 /**
@@ -58,14 +58,53 @@ const requiredText = (fieldName, max) =>
     .min(1, `${fieldName} is required.`)
     .max(max, `${fieldName} must be at most ${max} characters.`)
 
-// Helper for decimal field (hourlyRate)
-const decimalField = () =>
+// Helper for a per-market hourly rate.
+//
+// Strictly positive: a rate of zero is not a price, and a tutor who wants to
+// offer a free first lesson leaves that market unpriced instead — which the
+// directory reports honestly rather than advertising free lessons. The ceiling is
+// shared by every market so two numbers on the same screen stay comparable.
+const rateField = () =>
   z
     .number()
-    .min(0, 'Hourly rate cannot be negative.')
-    .max(99999.99, 'Hourly rate cannot exceed 99999.99.')
+    .positive('An hourly rate must be greater than zero.')
+    .max(99999.99, 'An hourly rate cannot exceed 99999.99.')
     .nullable()
     .optional()
+
+/**
+ * A market code on the rates map.
+ *
+ * Normalised to upper case so `etb` and `ETB` are one market rather than two, and
+ * deliberately not constrained to the codes that exist today: whether a code names
+ * a market the platform sells in is a question about the `markets` table, so it is
+ * answered by the service against that table and reported as a normal field error.
+ */
+const rateMarketCode = () =>
+  z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(1, 'A market code is required.')
+    .max(8, 'That market code is not valid.')
+
+/**
+ * The rates, keyed by market code.
+ *
+ * A map rather than a named field per market, so adding a market does not change
+ * this contract. The market codes themselves are checked against the `markets`
+ * table in the service, because they are data.
+ */
+const ratesField = () => z.record(rateMarketCode(), rateField()).optional()
+
+/**
+ * The pre-markets shape, still accepted.
+ *
+ * `hourlyRateEtb` / `hourlyRateUsd` were how a rate was expressed before
+ * markets were data. Accepting them keeps a bundle already in a tutor's browser
+ * cache working; they are folded into `rates` by the service, which is the only
+ * place the two representations meet.
+ */
 
 /**
  * A profile photo is either an externally hosted http(s) URL or one of our own
@@ -108,13 +147,14 @@ export const createTutorProfileSchema = z
     studentLevels: z.array(z.enum(EDUCATION_LEVELS)).optional(),
     languages: z.array(z.string().trim().max(50)).optional(),
     availability: optionalText(300),
-    hourlyRate: decimalField(),
+    rates: ratesField(),
+    hourlyRateEtb: rateField(),
+    hourlyRateUsd: rateField(),
     experience: optionalText(2000),
     education: optionalText(2000),
     subjectIds: z.array(z.string().uuid()).max(20, 'Choose up to 20 subjects.').optional(),
     countryCode,
     city: optionalText(120),
-    currency: currencyCode.nullable().optional(),
     experienceYears: z.number().int('Use whole years.').min(0).max(70).nullable().optional(),
     qualificationLevel: z.enum(QUALIFICATION_LEVELS).nullable().optional(),
     gender: z.enum(['FEMALE', 'MALE']).nullable().optional(),
@@ -152,13 +192,14 @@ export const updateTutorProfileSchema = z
     studentLevels: z.array(z.enum(EDUCATION_LEVELS)).optional(),
     languages: z.array(z.string().trim().max(50)).optional(),
     availability: optionalText(300),
-    hourlyRate: decimalField(),
+    rates: ratesField(),
+    hourlyRateEtb: rateField(),
+    hourlyRateUsd: rateField(),
     experience: optionalText(2000),
     education: optionalText(2000),
     subjectIds: z.array(z.string().uuid()).max(20, 'Choose up to 20 subjects.').optional(),
     countryCode,
     city: optionalText(120),
-    currency: currencyCode.nullable().optional(),
     experienceYears: z.number().int('Use whole years.').min(0).max(70).nullable().optional(),
     qualificationLevel: z.enum(QUALIFICATION_LEVELS).nullable().optional(),
     gender: z.enum(['FEMALE', 'MALE']).nullable().optional(),
@@ -228,9 +269,9 @@ export function validateProfileCompleteness(profile) {
   if (!profile.headline) missingFields.push('headline')
   if (!profile.bio) missingFields.push('bio')
   if (!profile.teachingMode) missingFields.push('teachingMode')
-  if (profile.hourlyRate === null || profile.hourlyRate === undefined) missingFields.push('hourlyRate')
-  // A rate without a currency means nothing to a visitor from another country.
-  if (!profile.currency) missingFields.push('currency')
+  // A price in at least one market. Declining a market is normal, and a tutor
+  // with no price there is simply shown without one.
+  if (!Object.values(profile.rates ?? {}).some((rate) => rate != null)) missingFields.push('rates')
   if (!profile.countryCode) missingFields.push('countryCode')
   if (!profile.city) missingFields.push('city')
   if (!profile.contactPhone) missingFields.push('contactPhone')

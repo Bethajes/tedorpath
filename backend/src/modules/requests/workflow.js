@@ -23,6 +23,10 @@ export const REQUEST_STATUSES = [
   'CANCELLED',
 ]
 export const ADMIN_SETTABLE = ['PENDING', 'REVIEWING', 'MATCHING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
+/** Still looking for a tutor. */
+export const WAITING_FOR_TUTOR = ['PENDING', 'REVIEWING', 'MATCHING']
+/** A tutor has been put forward, is teaching, or has finished. */
+export const HAS_TUTOR = ['TUTOR_ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED']
 const CLOSED = ['COMPLETED', 'CANCELLED']
 /** Statuses with nobody assigned: moving here releases a live assignment. */
 const UNASSIGNED = ['PENDING', 'REVIEWING', 'MATCHING', 'CANCELLED']

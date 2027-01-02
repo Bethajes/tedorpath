@@ -21,6 +21,8 @@ const SUBJECT_INCLUDE = {
  * Columns for the moderation queue. Carries everything a moderator needs to
  * make a decision, and nothing that only matters once a decision is made.
  */
+const RATE_ROWS = { select: { marketCode: true, amount: true }, orderBy: { marketCode: 'asc' } }
+
 const LIST_COLUMNS = {
   id: true,
   userId: true,
@@ -29,8 +31,9 @@ const LIST_COLUMNS = {
   location: true,
   teachingMode: true,
   studentLevels: true,
-  hourlyRate: true,
-  currency: true,
+  // Every market the tutor priced, including any not offered to buyers today: a
+  // moderator needs to see what was set, not only what their own screen shows.
+  rates: RATE_ROWS,
   countryCode: true,
   city: true,
   slug: true,

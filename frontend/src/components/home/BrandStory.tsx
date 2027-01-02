@@ -12,7 +12,7 @@ export function BrandStory() {
       <Container>
         <div className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
           <div className="flex justify-center lg:justify-end">
-            <div className="flex h-52 w-52 items-center justify-center rounded-3xl border border-ink-200 bg-white p-10 shadow-[0_18px_50px_-30px_rgba(18,26,36,0.45)] sm:h-60 sm:w-60">
+            <div className="flex h-52 w-52 items-center justify-center rounded-3xl border border-ink-200 bg-white p-10 shadow-raise sm:h-60 sm:w-60">
               <Logo size="xl" withWordmark={false} />
             </div>
           </div>

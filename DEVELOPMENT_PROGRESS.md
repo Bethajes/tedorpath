@@ -2,8 +2,8 @@
 
 Last updated 2 January 2027.
 
-**Tests on this date:** backend 366 of 366 passed, against PostgreSQL 16. Frontend 270
-of 270 passed. The production build and lint finish without errors.
+**Tests on this date:** backend 514 of 514 passed, against PostgreSQL 16. Frontend 555
+of 555 passed. The production build and lint finish without errors.
 
 **Also run by hand, in Chrome at phone and desktop size:** every public and admin page
 (no console errors, no sideways scrolling, one main heading each), and one complete
@@ -51,9 +51,25 @@ Known limits:
   Have a teacher of each subject review them and add more.
 - There are no papers in Amharic or other local languages yet.
 
+### Request wizard, prices per market, About and How it works
+
+- Requests are made in 11 short steps. Countries, school systems, levels, subjects and goals
+  come from the database.
+- Tutors price in birr and in US dollars, and each visitor sees the price for their market.
+- Admin has analytics, a matching page, and the figures shown on the homepage.
+- **Testimonials are built but hidden.** Set `TESTIMONIALS_CONFIRMED` to `true` in
+  `testimonialData.ts` once every quote is from a real person who agreed to be named.
+- **Some About photos and founder details are missing**, so those parts stay hidden. Add the
+  files and list them in `frontend/src/content/aboutImages.ts`.
+- A homepage figure typed in by an administrator replaces the real count and looks the same
+  to visitors, so enter only true ones. Each change is in the audit log.
+
 ## Database changes
 
-Two migrations. `20270102000000_learning_centre` adds four tables. The first one adds 14 tables, adds columns to three existing ones (accounts, tutor
+`20270103000000_request_wizard_and_market_prices` adds the reference tables and tutor prices.
+See `docs/DEPLOYMENT.md` for what happens to old rates.
+
+Two earlier migrations. `20270102000000_learning_centre` adds four tables. The first one adds 14 tables, adds columns to three existing ones (accounts, tutor
 profiles, requests), and renames two request statuses in place. No data is deleted.
 
 ## Not tested
@@ -79,7 +95,7 @@ Not built:
 - **Amharic.** Dates, numbers, currencies and country names follow the page language, and
   Amharic text works in names, search and addresses. The interface wording is still written
   directly in English in each page and has to be moved into translation files first.
-- Editing the list of education levels. They are fixed in the code.
+- Editing school systems and levels in the admin area. They are in `prisma/onboardingConfigData.js`.
 - Homepage sections other than its search title and description are edited in code.
 - Personal Telegram notifications. Telegram alerts go to one team chat only.
 - Chat between families and tutors. After accepting, the tutor gets the phone number.

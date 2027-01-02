@@ -1,96 +1,138 @@
-import { useRef } from 'react'
-import { Link } from 'react-router-dom'
 
 import { Container } from '@/components/layout/PageShell'
-import { HeroVisual } from './HeroVisual'
+import { Reveal } from '@/components/ui/Reveal'
+
+import { HeroCollage } from './HeroCollage'
+import { HeroField } from './HeroField'
 import { TutorSearchCard } from './TutorSearchCard'
 
+import '../brand/surfaces.css'
+
 /**
- * Factual, checkable reasons to start here — deliberately no numbers.
+ * The homepage's first screen, and the surface the whole site's identity is
+ * read from: deep navy, azure washes, the brand's own rising line finishing in an
+ * orange dart, and the people it is all about.
  *
- * Nothing here is a statistic. The strip below the hero carries the real counts
- * from the API, and a trust point that quietly implied a scale claim would
- * undercut it. Requirement 2.8.
+ * It is the same surface /how-it-works opens with — `tt-hero` and its geometry
+ * are shared in `brand/surfaces.css` rather than restyled per page — so a visitor
+ * who lands on either one sees the same brand rather than two pages that happen
+ * to share a logo.
+ *
+ * COLOUR IS THE ARGUMENT HERE TOO. The headline is white with one word in the
+ * orange, the search card's button is the same orange as the navbar's, and the
+ * tiles ringing the photographs climb the brand ramp. That is not decoration
+ * applied on top of a layout: the navy, the blue and the orange are doing the
+ * work of telling a visitor, in the first second, that this is Tedor.
+ *
+ * The search card IS the primary call to action, not a widget sitting below one.
+ * Its submit button is labelled "Find a Tutor" and it navigates to the directory
+ * with the chosen filters as query parameters, which is the behaviour
+ * Requirements 2.3 and 2.5 fix. Adding a second, separate "Find a Tutor" button
+ * above it would have meant two routes to the same place, only one of which
+ * carried the visitor's answers.
+ *
+ * The background is three layers deep, all of them behind the content: the
+ * blueprint grid, `HeroField` (the subject matter drawn at hairline weight in the
+ * air the composition leaves), and the rising brand line. None of them may
+ * compete with the three things this screen is for.
  */
-const TRUST_POINTS = [
-  'Reviewed by our team, not an algorithm',
-  'Online or in person, wherever you are',
-  'School, university, professional skills and exam preparation',
-]
-
 export function Hero() {
-  const sectionRef = useRef<HTMLElement>(null)
-
   return (
-    <section ref={sectionRef} className="relative overflow-hidden bg-gradient-to-b from-brand-50/70 via-white to-white">
-      <Container className="grid items-center gap-12 py-14 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
+    <section className="tt-hero">
+      <div aria-hidden="true" className="tt-facets" />
+
+      {/*
+        The subject matter, at hairline weight, in the air the composition leaves:
+        nodes, a helix, a code fragment, geometry, a circuit trace. Sits with the
+        grid and the brand line behind the content rather than over it, and is
+        placed so that nothing crosses the headline, the photographs or the search
+        card. See `HeroField.tsx`.
+      */}
+      <HeroField />
+
+      {/* The rising line, finishing in the brand's orange dart. */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 300"
+        preserveAspectRatio="xMidYMax meet"
+        className="tt-path"
+      >
+        <path
+          className="tt-path-line"
+          d="M-20 300C260 300 520 250 780 180 980 128 1130 74 1310 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+
+      {/* The handoff to the white section underneath. */}
+      <div aria-hidden="true" className="tt-fade" />
+
+      {/*
+        Top padding is the hero's air; the bottom is larger on purpose — it
+        reserves the room `.tt-fade` dissolves into.
+
+        THE GRID. The collage is the wider column, at 1.15fr against the text's
+        1fr, and it fills that column end to end. Three photographs with faces in
+        them need more room than a paragraph does, and an earlier 1.05/0.95 split
+        left the collage capped well short of its column — a band of empty navy
+        beside it that read as a mistake in the layout rather than as air. The
+        container is widened to 1400px for the same reason: at 1280 the faces in
+        the right-hand column were being rendered at about two thirds of the size
+        they are drawn at.
+      */}
+      <Container className="relative grid max-w-[1400px] items-center gap-14 pb-24 pt-14 sm:pb-32 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-12 lg:pb-36 lg:pt-20">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-brand-700 ring-1 ring-brand-200">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-500" />
-            International Tutoring Marketplace
-          </p>
+          <Reveal>
+            <p className="inline-flex items-center gap-2.5 rounded-full border border-ink-700 bg-ink-900/70 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-brand-200 backdrop-blur">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-500" />
+              International Tutoring Marketplace
+            </p>
+          </Reveal>
 
-          <h1 className="mt-5 text-[2.5rem] font-bold leading-[1.08] tracking-[-0.03em] text-ink-900 sm:text-[3.25rem] lg:text-[3.5rem]">
-            Find the right tutor.
-            <br />
-            Move toward your goals.
-          </h1>
+          <Reveal delay={80}>
+            {/*
+              The size is set so the headline breaks after "tutor." and not after
+              "the". With the collage taking the wider column, the text column is
+              about 590px at this breakpoint, and "Find the right tutor." needs
+              roughly 600px at 4.1rem — so 3.9rem is the largest size that keeps
+              the intended three-line break rather than a four-line one.
+            */}
+            <h1 className="mt-6 text-[2.6rem] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-6xl lg:text-[3.9rem]">
+              Find the right tutor.
+              <br />
+              Move toward your <span className="text-accent-500">goals.</span>
+            </h1>
+          </Reveal>
 
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-600">
-            Connect with carefully reviewed tutors across mathematics, science, languages,
-            technology, university courses, and more — online or in person.
-          </p>
+          <Reveal delay={160}>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-300">
+              Connect with carefully reviewed tutors across mathematics, science, languages,
+              technology, university courses, and more — online or in person.
+            </p>
+          </Reveal>
 
-          {/*
-            The search card IS the primary call to action, not a widget sitting
-            below one. Its submit button is labelled "Find a Tutor" and it
-            navigates to the directory with the chosen filters as query
-            parameters, which is the behaviour Requirements 2.3 and 2.5 fix.
-            Adding a second, separate "Find a Tutor" button above it would have
-            meant two routes to the same place, only one of which carried the
-            visitor's answers.
-          */}
-          <div className="mt-8 max-w-xl">
-            <TutorSearchCard />
-          </div>
-
-          <p className="mt-5 text-[0.95rem] text-ink-600">
-            Teaching something? Applications are reviewed before a profile goes live.
-          </p>
-          <div className="mt-3">
-            <Link
-              to="/become-a-tutor"
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-ink-300 bg-white px-5 py-3 text-[0.95rem] font-medium text-ink-800 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
-            >
-              Become a Tutor
-            </Link>
-          </div>
-
-          <ul className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-6">
-            {TRUST_POINTS.map((point) => (
-              <li key={point} className="flex items-start gap-2 text-sm text-ink-600">
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" className="mt-0.5 shrink-0">
-                  <circle cx="9" cy="9" r="9" fill="#eff8fe" />
-                  <path d="M5 9.2l2.6 2.6L13 6.5" stroke="#0f78c4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                {point}
-              </li>
-            ))}
-          </ul>
+          <Reveal delay={240}>
+            <div className="mt-9 max-w-xl">
+              <TutorSearchCard />
+            </div>
+          </Reveal>
         </div>
 
-        <div className="lg:pl-2">
+        <div>
           {/*
-            The right-hand composition: the learning-path graphic, unchanged and
-            still the subject, arranged with the human frames around it.
-            `HeroVisual` passes the section ref straight through, so the parallax
-            still reads the pointer anywhere in the hero — as does all of the
-            animation and reduced-motion handling inside the graphic itself
-            (Requirements 2.6, 2.9).
+            The right-hand composition. It carries no container of its own — no
+            panel, no background, no border — so the photographs sit directly on
+            the hero's gradient. See `HeroCollageFrames.css`.
           */}
-          <HeroVisual parallaxHost={sectionRef} />
+          <Reveal delay={200}>
+            <HeroCollage />
+          </Reveal>
         </div>
       </Container>
     </section>
   )
 }
+

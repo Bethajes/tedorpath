@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Input, Select } from '@/components/ui'
 import { Button } from '@/components/ui/Button'
 import { getJson } from '@/lib/api'
-import { CURRENCIES, DAYS, QUALIFICATIONS, TIMES } from '@/lib/format'
+import { DAYS, QUALIFICATIONS, TIMES } from '@/lib/format'
 import { EDUCATION_LEVELS } from '@/types/tutorRequest'
 
 import { getTutorPlaces } from '../tutors.api'
 import type { TeachingMode, TutorFilters, TutorPlace } from '../tutors.types'
-import { TEACHING_MODES } from '../tutors.types'
+import { TEACHING_MODES, TEACHING_MODE_LABELS } from '../tutors.types'
 
 /** A menu that filters on one value, with "any" as its first option. */
 function Choice({
@@ -43,17 +43,13 @@ function Choice({
   )
 }
 
-const TEACHING_MODE_LABELS: Record<TeachingMode, string> = {
-  ONLINE: 'Online',
-  IN_PERSON: 'In person',
-  BOTH: 'Online & in person',
-}
-
 export interface FilterPanelProps {
   /** Current filter values, controlled from the parent page. */
   filters: TutorFilters
   /** Filters the page itself has set. Their controls are not offered. */
   fixed?: TutorFilters
+  /** The currency prices are shown in, which the price range is also in. */
+  currency?: string
   /**
    * Called whenever the user changes any filter control.
    * The parent is responsible for fetching new results; this component never
@@ -85,7 +81,7 @@ export interface FilterPanelProps {
  *
  * Requirements: 8.7, 8.8, 10.1–10.5
  */
-export function FilterPanel({ filters, fixed = {}, onChange, isOpen = false, onClose }: FilterPanelProps) {
+export function FilterPanel({ filters, fixed = {}, currency, onChange, isOpen = false, onClose }: FilterPanelProps) {
   const [subjects, setSubjects] = useState<{ slug: string; name: string }[]>([])
   const [places, setPlaces] = useState<TutorPlace[]>([])
   useEffect(() => {
@@ -218,7 +214,7 @@ export function FilterPanel({ filters, fixed = {}, onChange, isOpen = false, onC
 
       {/* Hourly rate range */}
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="text-sm font-medium text-ink-800">Hourly Rate</legend>
+        <legend className="text-sm font-medium text-ink-800">Hourly Rate{currency ? ` (${currency})` : ''}</legend>
         <div className="flex items-center gap-2">
           <label htmlFor="filter-min-rate" className="sr-only">
             Minimum hourly rate
@@ -252,14 +248,6 @@ export function FilterPanel({ filters, fixed = {}, onChange, isOpen = false, onC
         </div>
       </fieldset>
 
-      <Choice
-        id="filter-currency"
-        label="Currency"
-        any="Any currency"
-        value={filters.currency}
-        options={CURRENCIES.map((code) => [code, code] as const)}
-        onChange={(value) => update('currency', value)}
-      />
       <Choice id="filter-day" label="Available on" any="Any day" value={filters.day} options={DAYS} onChange={(value) => update('day', value)} />
       <Choice id="filter-time" label="Time of day" any="Any time" value={filters.time} options={TIMES} onChange={(value) => update('time', value)} />
       <Choice

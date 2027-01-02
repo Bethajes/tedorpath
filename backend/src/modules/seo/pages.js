@@ -29,6 +29,11 @@ const STATIC = {
     description: 'How Tedor Tutors connects students and parents with tutors in Ethiopia and online, and how tutor profiles are reviewed.',
     heading: 'About Tedor Tutors',
   },
+  '/how-it-works': {
+    title: 'How Tedor Tutors works',
+    description: 'Tell us what you need, we look for a tutor who fits, and you start learning. What happens at each step of requesting a tutor.',
+    heading: 'How it works',
+  },
   '/services': {
     title: 'Tutoring services | Tedor Tutors',
     description: 'One-to-one tutoring by subject and level, online or in person: primary school, high school, university and adult learning.',

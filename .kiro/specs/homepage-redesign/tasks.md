@@ -148,5 +148,5 @@
   - **Feature: homepage-redesign, Property 2: Hero CTA navigation preserves selected filters**
   - **Validates: Requirements 2.3, 2.5**
 
-- [ ] 18. Final Checkpoint — ensure all tests pass, ask the user if questions arise.
+c v- [ ] 18. Final Checkpoint — ensure all tests pass, ask the user if questions arise.
   - Ensure all tests pass, ask the user if questions arise.

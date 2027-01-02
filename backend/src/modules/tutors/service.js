@@ -10,7 +10,6 @@ const PLACE_AND_CREDENTIALS = {
   countryCode: true,
   city: true,
   citySlug: true,
-  currency: true,
   experienceYears: true,
   qualificationLevel: true,
   gender: true,
@@ -27,7 +26,6 @@ function placeAndCredentials(profile) {
     countrySlug: countrySlug(profile.countryCode),
     city: profile.city ?? null,
     citySlug: profile.citySlug ?? null,
-    currency: profile.currency ?? null,
     experienceYears: profile.experienceYears ?? null,
     qualificationLevel: profile.qualificationLevel ?? null,
     gender: profile.gender ?? null,
@@ -38,6 +36,228 @@ function placeAndCredentials(profile) {
   }
 }
 
+/**
+ * Markets: the currencies a tutor can sell into.
+ *
+ * Ethiopia is Tedor's primary local market; the international market is what
+ * everyone else buys in. Both live in the `markets` table, so adding a third is a
+ * row rather than a schema change — and nothing here converts between them. A
+ * tutor states their own price per market, and the only question this module ever
+ * answers is *which of those prices to show*.
+ *
+ * The list is read from the database rather than kept as a constant here and a
+ * duplicate in the frontend, because a third market that only half the system
+ * knows about is worse than no third market at all.
+ *
+ * Ethiopia is the default market: somebody who has told us nothing is served birr,
+ * because this is an Ethiopian marketplace. That is only the last resort — a
+ * country the learner has given us outranks it, and `resolveMarket` owns that order.
+ *
+ * Falls back to the shipped two when the table cannot be read, so a broken registry
+ * degrades to today's behaviour instead of taking the directory down.
+ */
+const FALLBACK_MARKETS = [
+  {
+    code: 'ETB',
+    name: 'Ethiopia',
+    currencyName: 'Ethiopian Birr',
+    symbol: 'Br',
+    decimals: 2,
+    priceFormat: 'code',
+    isDefault: true,
+    sortOrder: 0,
+  },
+  {
+    code: 'USD',
+    name: 'International',
+    currencyName: 'US Dollar',
+    symbol: '$',
+    decimals: 2,
+    priceFormat: 'symbol',
+    isDefault: false,
+    sortOrder: 1,
+  },
+]
+
+const RATE_SELECT = { select: { marketCode: true, amount: true } }
+
+const MARKET_SELECT = {
+  code: true,
+  name: true,
+  currencyName: true,
+  symbol: true,
+  decimals: true,
+  priceFormat: true,
+  isDefault: true,
+}
+
+/**
+ * Every active market, in the order they should be offered.
+ *
+ * The default is whatever the table marks as such, falling back to the last entry
+ * when the flag is missing or ambiguous — a directory with no prices on it is a
+ * worse outcome than one that guessed.
+ */
+export async function listMarkets() {
+  try {
+    const rows = await prisma.market.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+      select: MARKET_SELECT,
+    })
+
+    if (rows.length > 0) return rows
+  } catch (error) {
+    console.error('[tutors] failed to read markets, using the built-in list:', error)
+  }
+
+  return FALLBACK_MARKETS
+}
+
+/** The market served to a visitor who has told us nothing. */
+export async function defaultMarket() {
+  const markets = await listMarkets()
+  return markets.find((market) => market.isDefault) ?? markets.at(-1) ?? FALLBACK_MARKETS[0]
+}
+
+/**
+ * Whether a code names a market the platform offers.
+ *
+ * Returns false rather than throwing so a caller can decide between ignoring it
+ * (a profile link carrying a stale `?market=`) and rejecting it (the directory's
+ * 400, where an unrecognised value is a mistake worth naming).
+ */
+export async function isKnownMarket(code) {
+  if (!code) return false
+  const wanted = code.toUpperCase()
+  const markets = await listMarkets()
+  return markets.some((market) => market.code === wanted)
+}
+
+/**
+ * The market a learner's country buys in, or null when it implies none.
+ *
+ * Ethiopia is the only market named after one country, so it is the only one this
+ * function can answer from a country code. Everything else buys in the default
+ * market — a statement about how the platform is configured, not a claim that
+ * everyone outside Ethiopia pays in the same money.
+ */
+export async function marketForCountry(countryCode) {
+  if (!countryCode) return null
+  if (countryCode.toUpperCase() === 'ET') return 'ETB'
+
+  /*
+   * Everywhere else buys in the international market.
+   *
+   * Named from the registry rather than taken from `defaultMarket()`, and the
+   * distinction matters more than it looks.
+   *
+   * `is_default` is what somebody is served when we know *nothing* about them, and
+   * that is Ethiopia. But once a country is known and it is not Ethiopia, the answer
+   * is no longer a default at all — it is the international market, because that is
+   * the market for a learner outside Ethiopia. Deriving it from `defaultMarket()`
+   * made the two questions share an answer, so flipping the default to Ethiopia
+   * silently inverted every international visitor onto birr: a parent in Kenya would
+   * have been shown Ethiopian prices with no way to tell why.
+   *
+   * So the mapping is: Ethiopia to the Ethiopian market, every other country to the
+   * international one. If a market is ever withdrawn, `marketsForCountry` reports
+   * that rather than quietly falling back to the default and mis-pricing a lesson.
+   */
+  const markets = await listMarkets()
+  const international = markets.find((market) => market.code === 'USD') ?? markets.find(
+    (market) => market.code !== 'ETB',
+  )
+
+  return international?.code ?? (await defaultMarket()).code
+}
+
+/**
+ * The market to show one request's prices in.
+ *
+ * Nobody chooses this. The learner sees one price, in a currency the platform has
+ * worked out belongs to them, and there is no control anywhere in the interface
+ * that changes it. So this function is the whole of the market logic, and the order
+ * below is the whole of the design.
+ *
+ *   1. **`requested`** — an explicit `?market=` in the URL, if it names a market we
+ *      offer. Not something the interface produces any more. It is here so a link
+ *      somebody shared before this change keeps showing what it showed when it was
+ *      sent, which is the only reason it still exists.
+ *   2. **`savedCountry`** — the country on the person's account. An answer they
+ *      gave and kept, so it outranks anything inferred.
+ *   3. **`rememberedCountry`** — the country they picked in the request wizard,
+ *      held in a cookie. Above the network on purpose: somebody who chose Ethiopia
+ *      while on a VPN, or who has since flown, is still shopping for Ethiopia.
+ *      This is the only way an anonymous learner can have their choice respected at
+ *      all, since there is no account to save it to.
+ *   4. **`requestCountry`** — the country header the hosting platform sets. The
+ *      reason a brand-new visitor sees the right prices on their first page view
+ *      without being asked anything, which is what "invisible" has to mean.
+ *   5. **The default** — whatever `markets.is_default` says. Only reached when
+ *      nothing at all is known: a bare API client, or a proxy that sets no header.
+ *
+ * Every candidate is checked against the `markets` table, so a country whose market
+ * has been withdrawn falls through to the next source rather than producing a page
+ * where every price is missing.
+ *
+ * @param {object} [context]
+ * @param {string|null} [context.savedCountry] - `users.countryCode`, if known.
+ * @param {string|null} [context.rememberedCountry] - the country cookie, if set.
+ * @param {string|null} [context.requestCountry] - from the platform's headers.
+ * @param {string|null} [context.requested] - an explicit `?market=` value.
+ * @returns {Promise<{market: string, source: 'requested'|'saved'|'remembered'|'request'|'default'}>}
+ */
+export async function resolveMarket({
+  savedCountry,
+  rememberedCountry,
+  requestCountry,
+  requested,
+} = {}) {
+  if (requested && (await isKnownMarket(requested))) {
+    return { market: requested.toUpperCase(), source: 'requested' }
+  }
+
+  if (savedCountry) {
+    return { market: await marketForCountry(savedCountry), source: 'saved' }
+  }
+
+  if (rememberedCountry) {
+    return { market: await marketForCountry(rememberedCountry), source: 'remembered' }
+  }
+
+  if (requestCountry) {
+    return { market: await marketForCountry(requestCountry), source: 'request' }
+  }
+
+  return { market: (await defaultMarket()).code, source: 'default' }
+}
+
+/**
+ * A rate as the number the browser works with.
+ *
+ * Prisma returns a Decimal, which serialises as a string — so an unconverted
+ * value reaches the client as `"900.00"` where a number is expected. Null passes
+ * through: "this tutor does not price in this market" is a real answer, and
+ * turning it into 0 would advertise free lessons.
+ */
+export function toRate(value) {
+  if (value === null || value === undefined) return null
+  return parseFloat(value.toString())
+}
+
+/**
+ * The rate for one market from a profile's rate rows.
+ *
+ * ONE price, always labelled. The response deliberately carries no other market:
+ * a client holding both is one layout change away from showing a learner two
+ * prices for the same hour of teaching, which is the mistake this design exists to
+ * prevent.
+ */
+function rateForMarket(rates, market) {
+  const row = rates.find((rate) => rate.marketCode === market)
+  return row ? toRate(row.amount) : null
+}
 /**
  * TutorDetailDTO field selection — full public profile, never private User fields.
  * Superset of TutorCardDTO. Requirements: 5.4, 2.8, 16.1
@@ -50,7 +270,7 @@ const TUTOR_DETAIL_SELECT = {
   profilePhotoUrl: true,
   teachingMode: true,
   location: true,
-  hourlyRate: true,
+  rates: RATE_SELECT,
   studentLevels: true,
   languages: true,
   availability: true,
@@ -82,7 +302,7 @@ const TUTOR_CARD_SELECT = {
   profilePhotoUrl: true,
   teachingMode: true,
   location: true,
-  hourlyRate: true,
+  rates: RATE_SELECT,
   studentLevels: true,
   // Sent on the card so a visitor filtering by language can see why a tutor
   // matched, without opening the profile. Requirement: 30.6
@@ -103,7 +323,7 @@ const TUTOR_CARD_SELECT = {
  * Map a raw Prisma TutorProfile row into a TutorCardDTO.
  * Bio is truncated to 200 chars for the card view.
  */
-function toTutorCardDTO(profile) {
+function toTutorCardDTO(profile, market) {
   return {
     id: profile.id,
     ...placeAndCredentials(profile),
@@ -113,9 +333,12 @@ function toTutorCardDTO(profile) {
     profilePhotoUrl: profile.profilePhotoUrl ?? null,
     teachingMode: profile.teachingMode,
     location: profile.location ?? null,
-    hourlyRate: profile.hourlyRate !== null && profile.hourlyRate !== undefined
-      ? parseFloat(profile.hourlyRate.toString())
-      : null,
+    // The rate for the market this listing was requested in, and the market it is
+    // in. One price, never two: the pair travels together so the client cannot
+    // render a number it has not been told the unit of, and nothing else is sent
+    // so there is no second price available to display by mistake.
+    hourlyRate: rateForMarket(profile.rates, market),
+    hourlyRateCurrency: market,
     studentLevels: profile.studentLevels,
     languages: profile.languages,
     createdAt: profile.createdAt,
@@ -209,6 +432,33 @@ async function findProfileIdsByLanguage(term) {
 }
 
 /**
+ * One page of matching profile ids in price order, tutors with no price last.
+ *
+ * Prisma cannot sort by a price that lives in another table, so the matching ids
+ * are put in order here. The whole result is ordered before the page is cut:
+ * ordering only the page's own rows would show twelve arbitrary tutors, tidied,
+ * and call them the cheapest.
+ */
+async function pageByPrice({ where, orderBy, market, ascending, skip, limit }) {
+  const [matches, rates] = await Promise.all([
+    prisma.tutorProfile.findMany({ where, orderBy, select: { id: true } }),
+    prisma.tutorProfileRate.findMany({
+      where: { marketCode: market, tutorProfile: { is: where } },
+      select: { tutorProfileId: true, amount: true },
+    }),
+  ])
+  const price = new Map(rates.map((rate) => [rate.tutorProfileId, Number(rate.amount)]))
+  const priced = matches.filter(({ id }) => price.has(id))
+  const unpriced = matches.filter(({ id }) => !price.has(id))
+  priced.sort((a, b) => (price.get(a.id) - price.get(b.id)) * (ascending ? 1 : -1))
+
+  const ids = [...priced, ...unpriced].slice(skip, skip + limit).map(({ id }) => id)
+  const rows = await prisma.tutorProfile.findMany({ where: { id: { in: ids } }, select: TUTOR_CARD_SELECT })
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  return ids.map((id) => byId.get(id)).filter(Boolean)
+}
+
+/**
  * List approved tutor profiles with optional filtering, sorting, and pagination.
  *
  * Requirements: 4.1–4.11
@@ -237,17 +487,25 @@ export async function listTutors({
   maxRate,
   country,
   city,
-  currency,
   qualification,
   minExperience,
   verified,
   gender,
   day,
   time,
+  market,
   sort = 'recommended',
   page = 1,
   limit = 12,
 } = {}) {
+  /*
+   * Resolved once, here, so the filter, the sort and the response mapping cannot
+   * disagree about which market is in play — and so an unrecognised `?market=`
+   * is settled once rather than three times.
+   */
+  const activeMarket = (await isKnownMarket(market))
+    ? market.toUpperCase()
+    : (await defaultMarket()).code
   // Base where clause — APPROVED only, always
   const where = { ...PUBLIC_PROFILE }
 
@@ -256,7 +514,6 @@ export async function listTutors({
     where.countryCode = resolveCountry(country) ?? '--'
   }
   if (city) where.citySlug = toPlaceSlug(city)
-  if (currency) where.currency = currency
   if (qualification?.length) where.qualificationLevel = { in: qualification }
   if (minExperience !== undefined) where.experienceYears = { gte: minExperience }
   if (verified) where.verificationStatus = 'VERIFIED'
@@ -309,11 +566,21 @@ export async function listTutors({
     where.id = { in: await findProfileIdsByLanguage(language) }
   }
 
-  // Rate range filter
+  /*
+   * Rate range filter, applied to the row for the visitor's own market.
+   *
+   * This is why the filter takes a market at all. `minRate=10` is a different
+   * question for someone in Addis than for someone in London: birr against
+   * thousands of birr, dollars against tens of dollars. Filtering one market's
+   * price while showing another's would quietly return the wrong tutors, so the
+   * filter and the displayed price are held to the same one.
+   */
   if (minRate !== undefined || maxRate !== undefined) {
-    where.hourlyRate = {}
-    if (minRate !== undefined) where.hourlyRate.gte = minRate
-    if (maxRate !== undefined) where.hourlyRate.lte = maxRate
+    const range = {}
+    if (minRate !== undefined) range.gte = minRate
+    if (maxRate !== undefined) range.lte = maxRate
+
+    where.rates = { some: { marketCode: activeMarket, amount: range } }
   }
 
   // Free-text search.
@@ -368,12 +635,10 @@ export async function listTutors({
 
   // Build orderBy
   let orderBy
-  if (sort === 'price_asc') {
-    // nulls last via Prisma nulls option
-    // Currency first: 500 ETB is not more expensive than 40 USD.
-    orderBy = [{ currency: 'asc' }, { hourlyRate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }]
-  } else if (sort === 'price_desc') {
-    orderBy = [{ currency: 'asc' }, { hourlyRate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+  const byPrice = sort === 'price_asc' || sort === 'price_desc'
+  if (byPrice) {
+    // The page is chosen by `pageByPrice` below; this only breaks ties there.
+    orderBy = [{ updatedAt: 'desc' }, { createdAt: 'desc' }]
   } else if (sort === 'newest') {
     orderBy = [{ createdAt: 'desc' }]
   } else {
@@ -392,19 +657,21 @@ export async function listTutors({
   // Run count and findMany in parallel
   const [total, items] = await Promise.all([
     prisma.tutorProfile.count({ where }),
-    prisma.tutorProfile.findMany({
-      where,
-      select: TUTOR_CARD_SELECT,
-      orderBy,
-      skip,
-      take: limit,
-    }),
+    byPrice
+      ? pageByPrice({ where, orderBy, market: activeMarket, ascending: sort === 'price_asc', skip, limit })
+      : prisma.tutorProfile.findMany({
+          where,
+          select: TUTOR_CARD_SELECT,
+          orderBy,
+          skip,
+          take: limit,
+        }),
   ])
 
   const totalPages = total === 0 ? 0 : Math.ceil(total / limit)
 
   return {
-    items: items.map(toTutorCardDTO),
+    items: items.map((profile) => toTutorCardDTO(profile, activeMarket)),
     pagination: { page, limit, total, totalPages },
   }
 }
@@ -413,7 +680,7 @@ export async function listTutors({
  * Map a raw Prisma TutorProfile row into a TutorDetailDTO.
  * Full bio is included (not truncated).
  */
-function toTutorDetailDTO(profile) {
+function toTutorDetailDTO(profile, market) {
   return {
     id: profile.id,
     ...placeAndCredentials(profile),
@@ -426,9 +693,12 @@ function toTutorDetailDTO(profile) {
     profilePhotoUrl: profile.profilePhotoUrl ?? null,
     teachingMode: profile.teachingMode,
     location: profile.location ?? null,
-    hourlyRate: profile.hourlyRate !== null && profile.hourlyRate !== undefined
-      ? parseFloat(profile.hourlyRate.toString())
-      : null,
+    // The rate for the market this listing was requested in, and the market it is
+    // in. One price, never two: the pair travels together so the client cannot
+    // render a number it has not been told the unit of, and nothing else is sent
+    // so there is no second price available to display by mistake.
+    hourlyRate: rateForMarket(profile.rates, market),
+    hourlyRateCurrency: market,
     studentLevels: profile.studentLevels,
     languages: profile.languages,
     availability: profile.availability ?? null,
@@ -449,7 +719,7 @@ function toTutorDetailDTO(profile) {
  * @param {string} idOrSlug
  * @returns {Promise<object|null>} TutorDetailDTO or null
  */
-export async function getTutorById(idOrSlug) {
+export async function getTutorById(idOrSlug, market) {
   // Postgres rejects a non-UUID with an error, so the column is chosen first.
   const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(idOrSlug)
   const profile = await prisma.tutorProfile.findFirst({
@@ -458,71 +728,10 @@ export async function getTutorById(idOrSlug) {
   })
 
   if (!profile) return null
-  return toTutorDetailDTO(profile)
-}
-
-/**
- * Count distinct non-blank values in a `groupBy` result.
- *
- * `groupBy` already collapses the rows in the database, so this only has to
- * discard values that are present but empty: `education` and `location` are
- * both free text a tutor may have left as an empty string, and counting a
- * blank as a distinct university or country would put a number on the homepage
- * that no record actually supports.
- */
-function countDistinctNonBlank(rows, field) {
-  const values = new Set()
-
-  for (const row of rows) {
-    const value = row[field]
-    if (typeof value === 'string' && value.trim() !== '') {
-      values.add(value.trim())
-    }
-  }
-
-  return values.size
-}
-
-/**
- * Aggregate counts for the public homepage.
- *
- * Every number here is a live count of real records — nothing is seeded or
- * hardcoded — so a brand new deployment honestly reports zeros and the
- * frontend renders non-numerical wording for them.
- *
- * Only APPROVED profiles contribute. A draft, rejected or suspended tutor is not
- * publicly visible, so counting one would overstate the marketplace.
- *
- * `countries` counts real country codes. `universities` counts distinct
- * institutions as tutors wrote them, which is not a verified list.
- * Requirements: 4.4
- *
- * @returns {Promise<{approvedTutors: number, subjects: number, universities: number, countries: number}>}
- */
-export async function getPublicStats() {
-  const approvedWhere = PUBLIC_PROFILE
-
-  const [approvedTutors, subjects, institutionGroups, countryGroups] = await Promise.all([
-    prisma.tutorProfile.count({ where: approvedWhere }),
-    // Deactivated subjects are hidden from every picker, so they must not be
-    // counted as subjects a visitor can actually find a tutor for.
-    prisma.subject.count({ where: { active: true } }),
-    prisma.tutorProfile.groupBy({
-      by: ['institution'],
-      where: { ...approvedWhere, institution: { not: null } },
-    }),
-    prisma.tutorProfile.groupBy({
-      by: ['countryCode'],
-      where: { ...approvedWhere, countryCode: { not: null } },
-    }),
-  ])
-
-  return {
-    approvedTutors,
-    subjects,
-    universities: countDistinctNonBlank(institutionGroups, 'institution'),
-    countries: countDistinctNonBlank(countryGroups, 'countryCode'),
-  }
+  return toTutorDetailDTO(
+    profile,
+    (await isKnownMarket(market)) ? market.toUpperCase() : (await defaultMarket()).code,
+  )
 }
 
 /**

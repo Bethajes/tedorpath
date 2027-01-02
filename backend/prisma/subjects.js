@@ -1,3 +1,5 @@
+import { EXTRA_SUBJECTS } from './onboardingConfigData.js'
+
 /**
  * Subject seed data derived from the backend SUBJECTS constant.
  * Categories match the design document.
@@ -13,5 +15,6 @@ export const SUBJECT_SEEDS = [
   { name: 'University Course',  category: 'University & Exams',    description: 'Undergraduate and postgraduate coursework support.' },
   { name: 'Exam Preparation',   category: 'University & Exams',    description: 'IELTS, SAT, HSC, A-Levels and other high-stakes exams.' },
   { name: 'Other',              category: 'Other',                 description: 'Any subject not listed above.' },
+  ...EXTRA_SUBJECTS,
 ];
 

@@ -147,8 +147,11 @@ export interface AdminTutorListItem {
   location: string | null
   teachingMode: string
   studentLevels: string[]
-  hourlyRate: string | number | null
-  currency: string | null
+  /**
+   * The tutor's own price in each market, none derived from another: there is no
+   * exchange rate in this product.
+   */
+  rates: { marketCode: string; amount: string | number }[]
   slug?: string | null
   city?: string | null
   country?: string | null

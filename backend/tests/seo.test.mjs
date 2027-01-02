@@ -76,7 +76,7 @@ async function page(url) {
 describe('public pages', () => {
   it('each has its own title, description, canonical and single h1', async () => {
     const titles = new Set()
-    for (const url of ['/', '/tutors', '/subjects', '/online-tutoring', '/services', '/about', '/faq', '/contact', '/become-a-tutor', `/subjects/astronomy-${id}`, '/tutors/iceland', '/tutors/iceland/reykjavik']) {
+    for (const url of ['/', '/tutors', '/subjects', '/online-tutoring', '/services', '/about', '/how-it-works', '/faq', '/contact', '/become-a-tutor', `/subjects/astronomy-${id}`, '/tutors/iceland', '/tutors/iceland/reykjavik']) {
       const result = await page(url)
       assert.equal(result.status, 200, url)
       assert.equal(result.noindex, false, url)
@@ -86,7 +86,7 @@ describe('public pages', () => {
       assert.equal(result.html.match(/name="description"/g).length, 1, url)
       titles.add(result.title)
     }
-    assert.equal(titles.size, 12)
+    assert.equal(titles.size, 13)
   })
 
   it('describes a place using its real tutors', async () => {

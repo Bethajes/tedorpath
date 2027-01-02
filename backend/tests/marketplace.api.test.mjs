@@ -87,8 +87,7 @@ async function approvedTutor(overrides = {}) {
       countryCode: 'ET',
       city: 'Addis Ababa',
       citySlug: 'addis-ababa',
-      currency: 'ETB',
-      hourlyRate: 500,
+      rates: { create: [{ marketCode: 'ETB', amount: 500 }, { marketCode: 'USD', amount: 9 }] },
       profileStatus: 'APPROVED',
       contactPhone: '+251911999888',
       subjects: { create: { subjectId: subject.id } },
@@ -164,7 +163,7 @@ describe('the whole journey, through the public API only', () => {
 
     const early = await api('/api/tutor-profile/submit', { as: tutor, method: 'POST' })
     assert.equal(early.status, 422)
-    for (const field of ['currency', 'countryCode', 'city', 'contactPhone', 'subjects']) {
+    for (const field of ['rates', 'countryCode', 'city', 'contactPhone', 'subjects']) {
       assert.ok(early.error.fields.includes(field), `${field} should be required`)
     }
 
@@ -173,7 +172,7 @@ describe('the whole journey, through the public API only', () => {
       method: 'PATCH',
       body: {
         teachingMode: 'BOTH', studentLevels: ['High School'], subjectIds: [subject.id], countryCode: 'KE',
-        city: 'Nairobi', currency: 'KES', hourlyRate: 1500, contactPhone: '+254700000001', experienceYears: 9,
+        city: 'Nairobi', rates: { ETB: 1500, USD: 11 }, contactPhone: '+254700000001', experienceYears: 9,
         qualificationLevel: 'MASTER', availableDays: ['SAT'], availableTimes: ['MORNING'], grade12Result: '590 / 700',
       },
     })
@@ -212,12 +211,13 @@ describe('the whole journey, through the public API only', () => {
   })
 
   it('8. the tutor is discoverable internationally, with nothing private exposed', async () => {
-    const found = await api('/api/tutors?country=kenya&city=Nairobi&currency=KES&maxRate=2000&minExperience=5&qualification=MASTER,DOCTORATE&verified=true&day=SAT&time=MORNING')
+    const found = await api('/api/tutors?country=kenya&city=Nairobi&market=USD&maxRate=20&minExperience=5&qualification=MASTER,DOCTORATE&verified=true&day=SAT&time=MORNING')
     assert.ok(found.data.items.some((item) => item.slug === slug))
     const elsewhere = await api('/api/tutors?country=ethiopia&limit=100')
     assert.ok(!elsewhere.data.items.some((item) => item.slug === slug))
 
     const response = await api(`/api/tutors/${slug}`, { raw: true })
+    assert.equal(response.status, 200, 'the public address must open the profile')
     const text = await response.text()
     for (const secret of ['+254700000001', '590 / 700', '@test.local', 'contactPhone', 'adminNotes', 'verificationStatus', 'storageKey']) {
       assert.ok(!text.includes(secret), `${secret} must not be public`)

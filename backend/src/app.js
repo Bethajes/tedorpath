@@ -12,6 +12,7 @@ import { isStorageKey, openFile } from './lib/storage.js'
 import { requestLog } from './middleware/requestLog.js'
 import { apiLimiter, requireTrustedOrigin } from './middleware/security.js'
 import { accountRouter } from './modules/account/index.js'
+import { adminAnalyticsRouter } from './modules/adminAnalytics/index.js'
 import { adminRequestsRouter } from './modules/adminRequests/index.js'
 import { adminTutorsRouter } from './modules/adminTutors/index.js'
 import { adminUsersRouter } from './modules/adminUsers/index.js'
@@ -21,8 +22,10 @@ import { adminContentRouter, contentRouter } from './modules/content/index.js'
 import { adminDocumentsRouter, documentsRouter } from './modules/documents/index.js'
 import { adminFinanceRouter, earningsRouter } from './modules/finance/index.js'
 import { learningRouter } from './modules/learning/index.js'
+import { onboardingRouter } from './modules/onboarding/index.js'
 import { chapaWebhook, paymentsRouter } from './modules/payments/index.js'
 import { frontendRouter, seoRouter } from './modules/seo/index.js'
+import { adminSiteStatsRouter } from './modules/siteStats/index.js'
 import { subjectsRouter } from './modules/subjects/index.js'
 import { tutorProfileRouter } from './modules/tutorProfile/index.js'
 import { tutorRequestsRouter } from './modules/tutorRequests/index.js'
@@ -139,6 +142,9 @@ export function createApp() {
   app.use('/api/earnings', earningsRouter)
   app.use('/api/content', contentRouter)
   app.use('/api/learning', learningRouter)
+  // Reference data the public request wizard loads on entry: countries,
+  // currencies, timezones, curricula and subjects.
+  app.use('/api/onboarding', onboardingRouter)
   app.use('/api/tutor-requests', tutorRequestsRouter)
   app.use('/api/tutors', tutorsRouter)
   app.use('/api/public', publicRouter)
@@ -153,6 +159,8 @@ export function createApp() {
     adminDocumentsRouter,
     adminFinanceRouter,
     adminContentRouter,
+    adminSiteStatsRouter,
+    adminAnalyticsRouter,
   )
   app.use(seoRouter)
 

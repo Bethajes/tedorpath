@@ -67,12 +67,24 @@ function profileToFormData(profile: MyTutorProfile): Partial<OnboardingFormData>
     teachingMode: profile.teachingMode ?? '',
     experience: profile.experience ?? '',
     education: profile.education ?? '',
-    hourlyRate: profile.hourlyRate != null ? String(profile.hourlyRate) : '',
+    /*
+     * Every stored rate becomes a form field, whatever market it is for.
+     *
+     * Reverse-engineered from the profile rather than from the market registry, so
+     * a rate stored in a market that is no longer offered is still shown to the tutor
+     * who set it. Reading the registry instead would silently drop it from the form,
+     * and saving the form afterwards would then delete it.
+     */
+    rates: Object.fromEntries(
+      Object.entries(profile.rates ?? {}).map(([marketCode, amount]) => [
+        marketCode,
+        amount == null ? '' : String(amount),
+      ]),
+    ),
     languages: (profile.languages ?? ['English']).join(', '),
     availability: profile.availability ?? '',
     countryCode: profile.countryCode ?? '',
     city: profile.city ?? '',
-    currency: profile.currency ?? '',
     contactPhone: profile.contactPhone ?? '',
     qualificationLevel: profile.qualificationLevel ?? '',
     gender: profile.gender ?? '',
@@ -478,7 +490,7 @@ function UnderReviewNotice() {
           </p>
           <Link
             to="/tutor/application-status"
-            className="inline-flex items-center rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            className="inline-flex items-center rounded-lg bg-accent-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-600"
           >
             View application status
           </Link>

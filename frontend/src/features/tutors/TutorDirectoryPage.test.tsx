@@ -42,6 +42,7 @@ function makeTutor(overrides: Partial<TutorCardDTO> = {}): TutorCardDTO {
     teachingMode: 'ONLINE',
     location: 'Addis Ababa',
     hourlyRate: 50,
+    hourlyRateCurrency: 'ETB',
     studentLevels: ['High School'],
     ...TUTOR_FIELDS,
     languages: ['English', 'Amharic'],
@@ -298,6 +299,66 @@ describe('pagination (Requirement 8.5)', () => {
 })
 
 // ---------------------------------------------------------------------------
+// Request a tutor escape hatch
+// ---------------------------------------------------------------------------
+
+describe('request a tutor panel', () => {
+  it('is shown when tutors are returned, so a parent with no suitable match can still ask', async () => {
+    stubApi([makeTutor()])
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: /can't find the right tutor/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /post a tutor request/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('is shown when the API fails, not only when the list is empty', async () => {
+    fetchMock.mockImplementation((input: string) => {
+      const url = new URL(input, 'http://localhost')
+      if (url.pathname === '/api/auth/me') {
+        return Promise.resolve(new Response(JSON.stringify({}), { status: 401 }))
+      }
+      if (url.pathname === '/api/auth/providers') {
+        return Promise.resolve(ok({ providers: [] }))
+      }
+      return Promise.resolve(jsonResponse({ success: false, error: { code: 'SERVER_ERROR' } }, 500))
+    })
+    renderPage()
+
+    expect(
+      await screen.findByRole('link', { name: /post a tutor request/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('links to a bare request form when no filters are active', async () => {
+    stubApi([makeTutor()])
+    renderPage()
+
+    await screen.findByRole('link', { name: /post a tutor request/i })
+    expect(screen.getByRole('link', { name: /post a tutor request/i })).toHaveAttribute(
+      'href',
+      '/request-tutor',
+    )
+  })
+
+  it('carries the active filters into the request form', async () => {
+    stubApi([])
+    renderPage('/tutors?subject=physics&level=University&mode=ONLINE')
+
+    const link = await screen.findByRole('link', { name: /post a tutor request/i })
+    const href = new URL(link.getAttribute('href') ?? '', 'http://localhost')
+
+    expect(href.pathname).toBe('/request-tutor')
+    expect(href.searchParams.get('subject')).toBe('Physics')
+    expect(href.searchParams.get('level')).toBe('University')
+    expect(href.searchParams.get('mode')).toBe('Online')
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Deep-linking (Requirement 8.1)
 // ---------------------------------------------------------------------------
 
@@ -310,5 +371,49 @@ describe('deep-linking', () => {
       const calls = fetchMock.mock.calls.map(([url]) => url)
       expect(calls.some((u: string) => u.includes('subject=mathematics'))).toBe(true)
     })
+  })
+
+  /*
+   * A teaching mode is a closed enum on both sides, so a value the picker cannot
+   * produce used to be forwarded verbatim and answered with a 400. The visitor saw
+   * "Invalid query parameters." over the whole directory — no tutors, no filters —
+   * from a URL that looked nearly right.
+   *
+   * Two ways that happens, both covered: the label form, which is what "Online"
+   * from a `/request-tutor` link or a typed address bar looks like pasted here; and
+   * a value that means nothing at all.
+   */
+  it('accepts a mode written the way the control labels it', async () => {
+    stubApi([makeTutor()])
+    renderPage('/tutors?mode=Online')
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map(([url]) => String(url))
+      expect(calls.some((u) => u.includes('mode=ONLINE'))).toBe(true)
+    })
+
+    expect(await screen.findByText('Alice Tutor')).toBeInTheDocument()
+    expect(screen.queryByText(/invalid query parameters/i)).toBeNull()
+  })
+
+  it('drops a mode that names nothing real, and still lists tutors', async () => {
+    stubApi([makeTutor()])
+    renderPage('/tutors?mode=banana')
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map(([url]) => String(url))
+      expect(calls.some((u) => u.includes('/api/tutors'))).toBe(true)
+    })
+
+    const directoryCalls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((u) => u.includes('/api/tutors'))
+
+    for (const call of directoryCalls) {
+      expect(new URL(call, 'http://localhost').searchParams.get('mode')).toBeNull()
+    }
+
+    expect(await screen.findByText('Alice Tutor')).toBeInTheDocument()
+    expect(screen.queryByText(/invalid query parameters/i)).toBeNull()
   })
 })

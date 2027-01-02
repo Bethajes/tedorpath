@@ -54,8 +54,6 @@ export const listTutorsQuerySchema = z.object({
   /** ISO code (ET) or URL slug (ethiopia) */
   country: z.string().trim().max(80).optional(),
   city: z.string().trim().max(120).optional(),
-  /** Currency the price range is in */
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional().or(z.literal('').transform(() => undefined)),
   /** Comma-separated, any of */
   qualification: z
     .string()
@@ -71,6 +69,17 @@ export const listTutorsQuerySchema = z.object({
   gender: z.enum(['FEMALE', 'MALE']).optional(),
   day: z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']).optional(),
   time: z.enum(['MORNING', 'AFTERNOON', 'EVENING']).optional(),
+
+  /**
+   * Which market's prices to show and filter by. Shape-checked here and looked up
+   * in the `markets` table by the service, because the offered markets are data.
+   */
+  market: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .length(3, 'Market must be a three-letter code such as ETB or USD.')
+    .optional(),
 
   /** Sort order */
   sort: z.enum(['recommended', 'price_asc', 'price_desc', 'newest']).default('recommended'),

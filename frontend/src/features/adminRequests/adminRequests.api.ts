@@ -21,6 +21,7 @@ export function fetchAdminRequests(params: ListParams = {}): Promise<AdminReques
   query.set('page', String(params.page ?? 1))
   query.set('limit', String(params.limit ?? 20))
   query.set('status', params.status ?? 'all')
+  if (params.matched) query.set('matched', params.matched)
   if (params.search) query.set('q', params.search)
 
   return getJson<AdminRequestList>(`${BASE_PATH}/tutor-requests?${query.toString()}`)

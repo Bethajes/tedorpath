@@ -13,7 +13,6 @@ import { RequireAuth } from '@/features/auth/RequireAuth'
 import { FaqPage } from '@/features/content/PublicPages'
 import { TutorOrCountryPage } from '@/features/discovery/LandingPages'
 import { TutorOnboardingPage } from '@/features/tutorOnboarding/TutorOnboardingPage'
-import { TutorRequestForm } from '@/features/tutorRequest/TutorRequestForm'
 import { TutorDirectoryPage } from '@/features/tutors/TutorDirectoryPage'
 import { formatMoney } from '@/lib/format'
 
@@ -109,27 +108,6 @@ describe('a request', () => {
     const dialog = screen.getByText('Cancel this request?').closest('dialog')!
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel request', hidden: true }))
     expect(await screen.findByText('This request can no longer be cancelled here.')).toBeInTheDocument()
-  })
-
-  it('lets a parent choose a child and carries over what we know', async () => {
-    serve({
-      'GET /api/auth/me': () => person({ accountType: 'PARENT' }),
-      'GET /api/subjects': () => [{ name: 'Astronomy' }],
-      'GET /api/account/children': () => [{ id: 'c1', name: 'Liya', educationLevel: 'Primary School', grade: null, learningNotes: null }],
-      'POST /api/tutor-requests': () => ({ id: 'r9' }),
-    })
-    open('/request-tutor', '/request-tutor', <TutorRequestForm />)
-    await userEvent.selectOptions(await screen.findByLabelText(/who is this for/i), 'Liya')
-    expect(screen.getByLabelText(/education level/i)).toHaveValue('Primary School')
-    expect(screen.getByLabelText(/full name/i)).toHaveValue('Sara Bekele')
-    await userEvent.type(screen.getByLabelText(/phone number/i), '+251911000111')
-    // A subject an administrator added, which the app was not built with.
-    await userEvent.selectOptions(screen.getByLabelText(/^subject/i), 'Astronomy')
-    await userEvent.selectOptions(screen.getByLabelText(/learning mode/i), 'Online')
-    await userEvent.type(screen.getByLabelText(/what do you need help with/i), 'The planets and the moon')
-    await userEvent.click(screen.getByRole('button', { name: /send tutor request/i }))
-    expect(await screen.findByRole('link', { name: 'Follow this request' })).toHaveAttribute('href', '/dashboard/requests/r9')
-    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ childId: 'c1', subject: 'Astronomy' })
   })
 })
 
